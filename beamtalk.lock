@@ -3,19 +3,19 @@
 
 [[package]]
 name = "buccaneer"
-version = "0.1.7"
+version = "0.1.8"
 registry = "https://github.com/jamesc/beamtalk-registry"
 url = "https://github.com/jamesc/beamtalk-buccaneer.git"
-reference = "tag:v0.1.7"
-sha = "6acfc24baba900ebd00b3c5673053d11cdc6a7a2"
+reference = "tag:v0.1.8"
+sha = "158afcf191c39348917c655281386aeca3629ffb"
 
 [[package]]
 name = "catalina"
-version = "0.2.7"
+version = "0.2.8"
 registry = "https://github.com/jamesc/beamtalk-registry"
 url = "https://github.com/jamesc/beamtalk-catalina.git"
-reference = "tag:v0.2.7"
-sha = "78fa5fb38ff3f768aad2f5e715db0bbfaa464aa3"
+reference = "tag:v0.2.8"
+sha = "9cfc7f42eaca7224a71ebc5583864092e7be16ae"
 
 [[package]]
 name = "hpack"
@@ -27,11 +27,11 @@ sha = "34ebb37c8cd07c0c4dd28093c9519cbb5d912ef7"
 
 [[package]]
 name = "http"
-version = "0.3.6"
+version = "0.3.7"
 registry = "https://github.com/jamesc/beamtalk-registry"
 url = "https://github.com/jamesc/beamtalk-http.git"
-reference = "tag:v0.3.6"
-sha = "db21bf6c0ea343ce541b0401b02f894df164e8a5"
+reference = "tag:v0.3.7"
+sha = "a5926db6630e075126d752b42e5d16b1e3dafb0a"
 
 [[package]]
 name = "mint"
