@@ -1,0 +1,41 @@
+# Release this package from a version bump (BT-6218).
+#
+# Merge a PR that changes `[package] version` in beamtalk.toml and this tags
+# v<version>, creates a GitHub release, and opens the registry PR in
+# jamesc/beamtalk-registry (auto-merge). See docs/beamtalk-packages.md
+# § Publishing in jamesc/beamtalk. Needs the repository secret REGISTRY_TOKEN
+# for the registry PR; without it the tag and release are still made.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [beamtalk.toml]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or commit to release (default: main)"
+        required: false
+        default: main
+      dry-run:
+        description: "Show the tag step and the registry diff; write nothing"
+        type: boolean
+        default: false
+      resume:
+        description: "Finish a release whose registry step failed (the tag is already on this commit)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: jamesc/beamtalk/.github/workflows/package-release.yml@package-release-v1
+    with:
+      ref: ${{ inputs.ref }}
+      dry-run: ${{ inputs.dry-run == true }}
+      resume: ${{ inputs.resume == true }}
+      tooling-ref: package-release-v1
+    secrets:
+      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
