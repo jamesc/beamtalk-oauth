@@ -12,17 +12,16 @@ TestCase subclass: JsonShapeTest
     secrets do: [:s | self deny: (text includesSubstring: s)]
 
   testTokenSetShape =>
-    t := TokenSet
-      new: #{
-        #accessToken => "access-AAA111",
-        #tokenType => "Bearer",
-        #expiresIn => 3600,
-        #obtainedAt => 1000,
-        #refreshToken => "refresh-RRR222",
-        #scope => "openid",
-        #idTokenClaims => #{"sub" => "claims-SUB333"},
-        #idToken => "eyJhbGciOiJSUzI1NiJ9.payload.sig"
-      }
+    t := TokenSet new: #{
+      #accessToken => "access-AAA111",
+      #tokenType => "Bearer",
+      #expiresIn => 3600,
+      #obtainedAt => 1000,
+      #refreshToken => "refresh-RRR222",
+      #scope => "openid",
+      #idTokenClaims => #{"sub" => "claims-SUB333"},
+      #idToken => "eyJhbGciOiJSUzI1NiJ9.payload.sig"
+    }
     self
       assert: t asJson
       equals: #{
@@ -50,15 +49,14 @@ TestCase subclass: JsonShapeTest
     self assert: json size equals: 7
 
   testOAuthSessionShape =>
-    s := OAuthSession
-      new: #{
-        #state => "st-1",
-        #nonce => "nonce-NNN444",
-        #codeVerifier => "verifier-VVV555",
-        #issuer => "https://idp.example",
-        #redirectUri => "http://127.0.0.1:1/cb",
-        #createdAt => 42
-      }
+    s := OAuthSession new: #{
+      #state => "st-1",
+      #nonce => "nonce-NNN444",
+      #codeVerifier => "verifier-VVV555",
+      #issuer => "https://idp.example",
+      #redirectUri => "http://127.0.0.1:1/cb",
+      #createdAt => 42
+    }
     self
       assert: s asJson
       equals: #{
@@ -79,15 +77,17 @@ TestCase subclass: JsonShapeTest
     self assert: (json at: "codeVerifier") equals: "[redacted]"
 
   testCallbackShape =>
-    sess := OAuthSession
-      new: #{#state => "st-1", #nonce => "nonce-NNN444", #codeVerifier => "verifier-VVV555"}
-    cb := Callback
-      new: #{
-        #code => "code-CCC666",
-        #iss => "https://idp.example",
-        #session => sess,
-        #ticket => "ticket-TTT777"
-      }
+    sess := OAuthSession new: #{
+      #state => "st-1",
+      #nonce => "nonce-NNN444",
+      #codeVerifier => "verifier-VVV555"
+    }
+    cb := Callback new: #{
+      #code => "code-CCC666",
+      #iss => "https://idp.example",
+      #session => sess,
+      #ticket => "ticket-TTT777"
+    }
     json := cb asJson
     self assert: (json at: "code") equals: "[redacted]"
     self assert: (json at: "ticket") equals: "[redacted]"
@@ -99,12 +99,11 @@ TestCase subclass: JsonShapeTest
       of: #("code-CCC666", "ticket-TTT777", "nonce-NNN444", "verifier-VVV555")
 
   testClientRegistrationShape =>
-    reg := ClientRegistration
-      new: #{
-        #clientId => "app",
-        #clientSecret => "s3cret-value",
-        #redirectUri => "https://app.example.com/cb"
-      }
+    reg := ClientRegistration new: #{
+      #clientId => "app",
+      #clientSecret => "s3cret-value",
+      #redirectUri => "https://app.example.com/cb"
+    }
     self
       assert: reg asJson
       equals: #{
@@ -119,12 +118,11 @@ TestCase subclass: JsonShapeTest
     self assert: (reg asJson at: "clientSecret") equals: nil
 
   testOAuthServerShapeOmitsContext =>
-    server := OAuthServer
-      new: #{
-        #issuer => "https://idp.example",
-        #context => "context-XXX888",
-        #revocationEndpoint => "https://idp.example/revoke"
-      }
+    server := OAuthServer new: #{
+      #issuer => "https://idp.example",
+      #context => "context-XXX888",
+      #revocationEndpoint => "https://idp.example/revoke"
+    }
     self
       assert: server asJson
       equals: #{
@@ -135,13 +133,12 @@ TestCase subclass: JsonShapeTest
     self assertNoneIn: server asJson printString ++ (Json generate: server) of: #("context-XXX888")
 
   testOAuthErrorShape =>
-    e := OAuthError
-      new: #{
-        #code => "invalid_grant",
-        #description => "expired",
-        #status => 400,
-        #detail => #{"reason" => "x"}
-      }
+    e := OAuthError new: #{
+      #code => "invalid_grant",
+      #description => "expired",
+      #status => 400,
+      #detail => #{"reason" => "x"}
+    }
     json := e asJson
     self assert: (json at: "code") equals: "invalid_grant"
     self assert: (json at: "description") equals: "expired"

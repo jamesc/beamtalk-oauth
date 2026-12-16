@@ -48,8 +48,8 @@ Object subclass: TokenRevocation
   /// for a token that was already invalid (RFC 7009 §2.2): success does
   /// not mean the token was valid. A nil endpoint answers `config`.
   class revoke: server :: OAuthServer
-    client: reg :: ClientRegistration
-    token: tok :: Object -> Result(Nil, OAuthError) =>
+      client: reg :: ClientRegistration
+      token: tok :: Object -> Result(Nil, OAuthError) =>
     self revoke: server client: reg token: tok hint: nil
 
   /// As `revoke:client:token:`, with an explicit `hint`: `#refresh_token`,
@@ -63,13 +63,12 @@ Object subclass: TokenRevocation
   /// when advertised; a provider that advertises neither (only
   /// `private_key_jwt`, say) answers `config` without a request.
   class revoke: server :: OAuthServer
-    client: reg :: ClientRegistration
-    token: tok :: Object
-    hint: hint :: Symbol | Nil -> Result(Nil, OAuthError) =>
+      client: reg :: ClientRegistration
+      token: tok :: Object
+      hint: hint :: Symbol | Nil -> Result(Nil, OAuthError) =>
     endpoint := server revocationEndpoint
-    endpoint isNil ifTrue: [
-      ^Result error: (OAuthError config: "the provider has no revocation endpoint")
-    ]
+    endpoint isNil
+      ifTrue: [^Result error: (OAuthError config: "the provider has no revocation endpoint")]
     (self checkEndpoint: endpoint) ifNotNil: [:err | ^Result error: err]
     picked := self pick: tok hint: hint
     (picked isKindOf: OAuthError) ifTrue: [^Result error: picked]
@@ -83,17 +82,14 @@ Object subclass: TokenRevocation
     secret := reg clientSecret ifNil: [""]
     method := secret isEmpty ifTrue: ["none"] ifFalse: [self authMethodFor: server]
     method isNil ifTrue: [
-      ^Result
-        error: (OAuthError
-          config: "the provider advertises neither client_secret_basic nor client_secret_post for revocation")
+      ^Result error: (OAuthError config: "the provider advertises neither client_secret_basic nor client_secret_post for revocation"
+      )
     ]
     method =:= "none" ifTrue: [form := form ++ #(#("client_id", reg clientId))]
-    method =:= "client_secret_basic" ifTrue: [
-      headers := headers ++ #(#("authorization", self basic: reg clientId secret: secret))
-    ]
-    method =:= "client_secret_post" ifTrue: [
-      form := form ++ #(#("client_id", reg clientId), #("client_secret", secret))
-    ]
+    method =:= "client_secret_basic"
+      ifTrue: [headers := headers ++ #(#("authorization", self basic: reg clientId secret: secret))]
+    method =:= "client_secret_post"
+      ifTrue: [form := form ++ #(#("client_id", reg clientId), #("client_secret", secret))]
     secrets := #(token, secret)
     sent := self
       send: #post
@@ -146,17 +142,15 @@ Object subclass: TokenRevocation
     methods := advertised =:= false
       ifTrue: [nil]
       ifFalse: [meta at: #revocation_endpoint_auth_methods_supported ifAbsent: [nil]]
-    methods isNil ifTrue: [
-      methods := meta at: #token_endpoint_auth_methods_supported ifAbsent: [nil]
-    ]
+    methods isNil
+      ifTrue: [methods := meta at: #token_endpoint_auth_methods_supported ifAbsent: [nil]]
     (methods isKindOf: List) ifTrue: [methods] ifFalse: [#()]
 
   /// `{token, hint}` for `tok`, or an `OAuthError` (`config`) when there is
   /// no token to send.
   class pick: tok :: Object hint: hint :: Symbol | Nil -> Object =>
-    (hint isNil or: [#(#access_token, #refresh_token) includes: hint]) ifFalse: [
-      ^OAuthError config: "token_type_hint must be #access_token or #refresh_token"
-    ]
+    (hint isNil or: [#(#access_token, #refresh_token) includes: hint])
+      ifFalse: [^OAuthError config: "token_type_hint must be #access_token or #refresh_token"]
     picked := (tok isKindOf: TokenSet)
       ifTrue: [self pickFrom: tok hint: hint]
       ifFalse: [{tok, hint}]
@@ -173,9 +167,8 @@ Object subclass: TokenRevocation
   /// access token, each with its hint.
   class pickFrom: toks :: TokenSet hint: hint :: Symbol | Nil -> Tuple =>
     refresh := toks refreshToken
-    useRefresh := hint =:= #refresh_token or: [
-      hint isNil and: [refresh notNil and: [refresh isEmpty not]]
-    ]
+    useRefresh := hint =:= #refresh_token
+      or: [hint isNil and: [refresh notNil and: [refresh isEmpty not]]]
     useRefresh ifTrue: [{refresh, #refresh_token}] ifFalse: [{toks accessToken, #access_token}]
 
   // ===== Token info =====
@@ -203,22 +196,19 @@ Object subclass: TokenRevocation
   /// `isForClient:body:`), answers `#active => false`. `reg` itself is
   /// not sent.
   class tokenInfo: server :: OAuthServer
-    client: reg :: ClientRegistration
-    token: tok :: Object -> Result(Dictionary, OAuthError) =>
+      client: reg :: ClientRegistration
+      token: tok :: Object -> Result(Dictionary, OAuthError) =>
     endpoint := server tokenInfoEndpoint
-    endpoint isNil ifTrue: [
-      ^Result error: (OAuthError config: "the provider has no token-info endpoint")
-    ]
+    endpoint isNil
+      ifTrue: [^Result error: (OAuthError config: "the provider has no token-info endpoint")]
     (self checkEndpoint: endpoint) ifNotNil: [:err | ^Result error: err]
     token := (tok isKindOf: TokenSet) ifTrue: [tok accessToken] ifFalse: [tok]
-    (self isSendable: token) ifFalse: [
-      ^Result error: (OAuthError config: "no access token to look up")
-    ]
+    (self isSendable: token)
+      ifFalse: [^Result error: (OAuthError config: "no access token to look up")]
     preset := server preset
     auth := preset at: #tokenInfoAuth ifAbsent: [#bearer]
-    (#(#bearer, #form) includes: auth) ifFalse: [
-      ^Result error: (OAuthError config: "unknown #tokenInfoAuth {auth printString}")
-    ]
+    (#(#bearer, #form) includes: auth)
+      ifFalse: [^Result error: (OAuthError config: "unknown #tokenInfoAuth {auth printString}")]
     opts := auth =:= #bearer
       ifTrue: [
         #{
@@ -259,17 +249,15 @@ Object subclass: TokenRevocation
 
   /// The normalized answer for a token-info response.
   class tokenInfoFrom: resp :: HTTPResponse
-    fields: fields :: Dictionary
-    token: token :: String
-    client: clientId :: String -> Result(Dictionary, OAuthError) =>
+      fields: fields :: Dictionary
+      token: token :: String
+      client: clientId :: String -> Result(Dictionary, OAuthError) =>
     body := self jsonOf: resp
     resp status =:= 200 ifTrue: [
-      (body isKindOf: Dictionary) ifFalse: [
-        ^Result error: (OAuthError parse: "token info is not a JSON object")
-      ]
-      ((body includesKey: "error") or: [(self isForClient: clientId body: body) not]) ifTrue: [
-        ^Result ok: self inactive
-      ]
+      (body isKindOf: Dictionary)
+        ifFalse: [^Result error: (OAuthError parse: "token info is not a JSON object")]
+      ((body includesKey: "error") or: [(self isForClient: clientId body: body) not])
+        ifTrue: [^Result ok: self inactive]
       ^Result ok: (self normalize: body fields: fields)
     ]
     (self isInactive: resp status body: body) ifTrue: [^Result ok: self inactive]
@@ -342,8 +330,8 @@ Object subclass: TokenRevocation
   /// The body is never quoted, and any member that contains the token or
   /// the client secret is redacted (see `OAuthError scrub:secrets:`).
   class errorFor: resp :: HTTPResponse
-    doing: what :: String
-    secrets: secrets :: List(String) -> OAuthError =>
+      doing: what :: String
+      secrets: secrets :: List(String) -> OAuthError =>
     status := resp status
     body := self jsonOf: resp
     (body isKindOf: Dictionary) ifTrue: [
@@ -351,21 +339,20 @@ Object subclass: TokenRevocation
         ^OAuthError fromOidcc: {#http_error, status, OAuthError scrub: body secrets: secrets}
       ]
     ]
-    OAuthError
-      new: #{
-        #code => "transport",
-        #description => "{what} answered HTTP {status}",
-        #status => status
-      }
+    OAuthError new: #{
+      #code => "transport",
+      #description => "{what} answered HTTP {status}",
+      #status => status
+    }
 
   /// One `HTTPClient` request, answering `Result(HTTPResponse, OAuthError)`.
   /// Any failure, whether a `Result error:` or a raised `Error` (whose
   /// hint could print the headers or body), becomes a fixed `transport`
   /// error with no detail. `secrets` are never in it.
   class send: method :: Symbol
-    url: url :: String
-    options: opts :: Dictionary
-    secrets: secrets :: List(String) -> Result(HTTPResponse, OAuthError) =>
+      url: url :: String
+      options: opts :: Dictionary
+      secrets: secrets :: List(String) -> Result(HTTPResponse, OAuthError) =>
     sent := [HTTPClient request: method url: url options: opts] on: Error do: [:e | nil]
     sent isNil ifTrue: [^Result error: (OAuthError transport: "HTTP request failed")]
     sent
@@ -418,4 +405,5 @@ Object subclass: TokenRevocation
 
   /// `text` form-encoded (space as `+`), as `oidcc` encodes Basic
   /// credentials on the token endpoint.
-  class formEncoded: text :: String -> String => text urlEncoded replaceAll: "%20" with: "+"
+  class formEncoded: text :: String -> String =>
+    text urlEncoded replaceAll: "%20" with: "+"

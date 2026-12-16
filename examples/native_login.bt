@@ -27,9 +27,8 @@ Object subclass: NativeLogin
   /// Sign in, print the user, revoke. Answers the user's subject.
   class run -> String =>
     clientId := System getEnv: self clientIdVariable default: ""
-    clientId isEmpty ifTrue: [
-      ^self error: "set {self clientIdVariable} to your GitLab application id"
-    ]
+    clientId isEmpty
+      ifTrue: [^self error: "set {self clientIdVariable} to your GitLab application id"]
     server := (OAuthServer fromPreset: ProviderPresets gitlab) unwrap
     rx := LoopbackReceiver start unwrap
     store := SessionStore spawn
@@ -40,9 +39,9 @@ Object subclass: NativeLogin
 
   /// The login itself, with the receiver and store `run` cleans up.
   class login: server :: OAuthServer
-    client: clientId :: String
-    receiver: rx :: LoopbackReceiver
-    store: store :: SessionStore -> String =>
+      client: clientId :: String
+      receiver: rx :: LoopbackReceiver
+      store: store :: SessionStore -> String =>
     reg := (ClientRegistration forClient: clientId redirect: rx redirectUri) unwrap
     sess := OAuthSession newSessionFor: server client: reg
     (store create: sess boundTo: rx binding) unwrap
@@ -58,7 +57,8 @@ Object subclass: NativeLogin
       server: server
       client: reg
       store: store
-      timeout: 300000) unwrap
+      timeout: 300000
+    ) unwrap
     // From here on the tokens are live: revoke them whatever happens.
     outcome := Result tryDo: [
       // `toks subject` comes from an ID token oidcc has validated.

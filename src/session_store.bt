@@ -167,12 +167,8 @@ typed Actor subclass: SessionStore
   /// "Redaction".
   class secretSelectors -> List(Symbol) =>
     #(
-      #create:boundTo:,
-      #restore:boundTo:,
-      #consume:boundTo:,
-      #peek:boundTo:,
-      #issueTicket:forState:,
-      #redeemTicket:forState:
+      #create:boundTo:, #restore:boundTo:, #consume:boundTo:, #peek:boundTo:,
+      #issueTicket:forState:, #redeemTicket:forState:
     )
 
   /// The default session lifetime: 10 minutes, in milliseconds.
@@ -188,18 +184,14 @@ typed Actor subclass: SessionStore
   /// `#maxSessions` or `#sweepEvery` that is not a positive Integer, or a
   /// `#now` that is not a Block, fails the spawn.
   initialize -> Nil =>
-    ((self.ttl isKindOf: Integer) and: [self.ttl > 0]) ifFalse: [
-      self error: "SessionStore: #ttl must be a positive Integer of milliseconds"
-    ]
-    ((self.maxSessions isKindOf: Integer) and: [self.maxSessions > 0]) ifFalse: [
-      self error: "SessionStore: #maxSessions must be a positive Integer"
-    ]
-    ((self.sweepEvery isKindOf: Integer) and: [self.sweepEvery > 0]) ifFalse: [
-      self error: "SessionStore: #sweepEvery must be a positive Integer"
-    ]
-    (self.now isNil or: [self.now isKindOf: Block]) ifFalse: [
-      self error: "SessionStore: #now must be a Block answering milliseconds"
-    ]
+    ((self.ttl isKindOf: Integer) and: [self.ttl > 0])
+      ifFalse: [self error: "SessionStore: #ttl must be a positive Integer of milliseconds"]
+    ((self.maxSessions isKindOf: Integer) and: [self.maxSessions > 0])
+      ifFalse: [self error: "SessionStore: #maxSessions must be a positive Integer"]
+    ((self.sweepEvery isKindOf: Integer) and: [self.sweepEvery > 0])
+      ifFalse: [self error: "SessionStore: #sweepEvery must be a positive Integer"]
+    (self.now isNil or: [self.now isKindOf: Block])
+      ifFalse: [self error: "SessionStore: #now must be a Block answering milliseconds"]
     self.table := Erlang ets new: #oauth_session_store with: #(#set, #private)
     self.tickets := Erlang ets new: #oauth_callback_tickets with: #(#set, #private)
     nil
@@ -217,15 +209,13 @@ typed Actor subclass: SessionStore
   create: sess :: OAuthSession boundTo: binding :: String -> Result(OAuthSession, OAuthError) =>
     digest := self digestOf: binding
     sess state isEmpty ifTrue: [self error: "SessionStore: the session has no state"]
-    binding =:= sess state ifTrue: [
-      self error: "SessionStore: the binding must not be the session's state"
-    ]
+    binding =:= sess state
+      ifTrue: [self error: "SessionStore: the binding must not be the session's state"]
     stamp := self clock
     self tickAt: stamp
     key := self keyOf: sess state
-    (Erlang ets member: self.table with: key) ifTrue: [
-      self error: "SessionStore: a session with this state is already stored"
-    ]
+    (Erlang ets member: self.table with: key)
+      ifTrue: [self error: "SessionStore: a session with this state is already stored"]
     (self hasRoomIn: self.table at: stamp) ifFalse: [^Result error: OAuthError sessionStoreFull]
     stamped := sess withCreatedAt: (self createdAtFor: stamp)
     Erlang ets insert: self.table with: {key, stamp, stamped, digest}
@@ -262,15 +252,13 @@ typed Actor subclass: SessionStore
   restore: sess :: OAuthSession boundTo: binding :: String -> Result(OAuthSession, OAuthError) =>
     digest := self digestOf: binding
     sess state isEmpty ifTrue: [self error: "SessionStore: the session has no state"]
-    binding =:= sess state ifTrue: [
-      self error: "SessionStore: the binding must not be the session's state"
-    ]
+    binding =:= sess state
+      ifTrue: [self error: "SessionStore: the binding must not be the session's state"]
     now := self clock
     self tickAt: now
     key := self keyOf: sess state
-    (Erlang ets member: self.table with: key) ifTrue: [
-      self error: "SessionStore: a session with this state is already stored"
-    ]
+    (Erlang ets member: self.table with: key)
+      ifTrue: [self error: "SessionStore: a session with this state is already stored"]
     stamp := self stampFor: sess createdAt
     stamp > now ifTrue: [stamp := now]
     now >= (stamp + self.ttl) ifTrue: [^Result error: OAuthError expiredSession]
@@ -302,9 +290,8 @@ typed Actor subclass: SessionStore
     rows isEmpty ifTrue: [^Result error: OAuthError reusedState]
     {_, created, sess, stored} := rows first
     (self isStale: created at: stamp) ifTrue: [^Result error: OAuthError reusedState]
-    (Erlang crypto hash_equals: stored with: digest) ifFalse: [
-      ^Result error: OAuthError sessionMismatch
-    ]
+    (Erlang crypto hash_equals: stored with: digest)
+      ifFalse: [^Result error: OAuthError sessionMismatch]
     stamp >= (created + self.ttl) ifTrue: [^Result error: OAuthError expiredSession]
     Result ok: sess
 
@@ -320,9 +307,8 @@ typed Actor subclass: SessionStore
     rows isEmpty ifTrue: [^Result error: OAuthError reusedState]
     {_, created, sess, stored} := rows first
     (self isStale: created at: stamp) ifTrue: [^Result error: OAuthError reusedState]
-    (Erlang crypto hash_equals: stored with: digest) ifFalse: [
-      ^Result error: OAuthError sessionMismatch
-    ]
+    (Erlang crypto hash_equals: stored with: digest)
+      ifFalse: [^Result error: OAuthError sessionMismatch]
     stamp >= (created + self.ttl) ifTrue: [^Result error: OAuthError expiredSession]
     Result ok: sess
 
@@ -348,15 +334,13 @@ typed Actor subclass: SessionStore
   /// still held after a sweep; then nothing is recorded (see "Size cap").
   /// Raises when `ticket` is nil, empty or already recorded.
   issueTicket: ticket :: String forState: state :: String -> Result(Nil, OAuthError) =>
-    ((ticket isKindOf: String) and: [ticket isEmpty not]) ifFalse: [
-      self error: "SessionStore: a callback ticket must be a non-empty String"
-    ]
+    ((ticket isKindOf: String) and: [ticket isEmpty not])
+      ifFalse: [self error: "SessionStore: a callback ticket must be a non-empty String"]
     stamp := self clock
     self tickAt: stamp
     key := self keyOf: ticket
-    (Erlang ets member: self.tickets with: key) ifTrue: [
-      self error: "SessionStore: this callback ticket is already recorded"
-    ]
+    (Erlang ets member: self.tickets with: key)
+      ifTrue: [self error: "SessionStore: this callback ticket is already recorded"]
     (self hasRoomIn: self.tickets at: stamp) ifFalse: [^Result error: OAuthError sessionStoreFull]
     Erlang ets insert: self.tickets with: {key, stamp, self keyOf: state}
     Result ok: nil
@@ -376,9 +360,8 @@ typed Actor subclass: SessionStore
     rows isEmpty ifTrue: [^Result error: OAuthError reusedState]
     {_, created, stateKey} := rows first
     (self isStale: created at: stamp) ifTrue: [^Result error: OAuthError reusedState]
-    (Erlang crypto hash_equals: stateKey with: (self keyOf: state)) ifFalse: [
-      ^Result error: OAuthError sessionMismatch
-    ]
+    (Erlang crypto hash_equals: stateKey with: (self keyOf: state))
+      ifFalse: [^Result error: OAuthError sessionMismatch]
     stamp >= (created + self.ttl) ifTrue: [^Result error: OAuthError expiredSession]
     Result ok: nil
 
@@ -469,7 +452,6 @@ typed Actor subclass: SessionStore
   /// The SHA-256 digest of `binding`. Raises when it is nil, empty or not
   /// a String.
   internal digestOf: binding :: String -> Binary =>
-    ((binding isKindOf: String) and: [binding isEmpty not]) ifFalse: [
-      self error: "SessionStore: a non-empty user-agent binding is required"
-    ]
+    ((binding isKindOf: String) and: [binding isEmpty not])
+      ifFalse: [self error: "SessionStore: a non-empty user-agent binding is required"]
     Erlang crypto hash: #sha256 with: binding

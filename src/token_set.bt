@@ -106,9 +106,8 @@ typed Value subclass: TokenSet
     merged := response
     response refreshToken isNil ifTrue: [merged := merged withRefreshToken: self.refreshToken]
     response scope isNil ifTrue: [merged := merged withScope: self.scope]
-    (response idTokenClaims isNil and: [response idToken isNil]) ifTrue: [
-      merged := (merged withIdTokenClaims: self.idTokenClaims) withIdToken: self.idToken
-    ]
+    (response idTokenClaims isNil and: [response idToken isNil])
+      ifTrue: [merged := (merged withIdTokenClaims: self.idTokenClaims) withIdToken: self.idToken]
     merged
 
   /// `TokenSet(tokenType: bearer, accessToken: [redacted], ...)`.

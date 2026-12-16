@@ -25,10 +25,12 @@ TestCase subclass: NativeLayerTest
     (OAuthServer
       fromDiscovery: self.provider issuer
       preset: #{}
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
 
   // The fixture is plain HTTP on loopback: the test-only opt-in.
-  adapterConfig -> Dictionary => #{#client => HTTPClient, #allow_unsafe_http => true}
+  adapterConfig -> Dictionary =>
+    #{#client => HTTPClient, #allow_unsafe_http => true}
 
   confidential -> Dictionary =>
     #{#client_id => FixtureProvider clientId, #client_secret => FixtureProvider clientSecret}
@@ -205,17 +207,16 @@ TestCase subclass: NativeLayerTest
   testClaimSourceCheck =>
     // Claims as oidcc has them: decoded JSON, raw binary keys.
     claims := [:endpoint |
-      Erlang json
-        decode: (self
-          bin: (Json
-            generate: #{
-              "sub" => "user-1",
-              "_claim_names" => #{"c" => "b"},
-              "_claim_sources" => #{
-                "a" => #{"JWT" => "e30.e30.sig"},
-                "b" => #{"endpoint" => endpoint, "access_token" => "x"}
-              }
-            }))
+      Erlang json decode: (self bin: (Json generate: #{
+        "sub" => "user-1",
+        "_claim_names" => #{"c" => "b"},
+        "_claim_sources" => #{
+          "a" => #{"JWT" => "e30.e30.sig"},
+          "b" => #{"endpoint" => endpoint, "access_token" => "x"}
+        }
+      }
+      )
+      )
     ]
     check := [:endpoint :unsafe |
       @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
@@ -241,21 +242,17 @@ TestCase subclass: NativeLayerTest
     self assert: (check value: 42 value: false) isError
     // What oidcc would not fetch is not checked: sources without
     // `_claim_names`, and a source that carries an aggregated JWT.
-    noNames := Erlang json
-      decode: (self
-        bin: (Json
-          generate: #{"_claim_sources" => #{"b" => #{"endpoint" => "http://claims.test/b"}}}))
+    noNames := Erlang json decode: (self
+      bin: (Json generate: #{"_claim_sources" => #{"b" => #{"endpoint" => "http://claims.test/b"}}})
+    )
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     self assert: (Erlang oauth_oidcc check_claim_sources: noNames with: false) isOk
-    both := Erlang json
-      decode: (self
-        bin: (Json
-          generate: #{
-            "_claim_names" => #{"c" => "b"},
-            "_claim_sources" => #{
-              "b" => #{"JWT" => "e30.e30.sig", "endpoint" => "http://claims.test/b"}
-            }
-          }))
+    both := Erlang json decode: (self bin: (Json generate: #{
+      "_claim_names" => #{"c" => "b"},
+      "_claim_sources" => #{"b" => #{"JWT" => "e30.e30.sig", "endpoint" => "http://claims.test/b"}}
+    }
+    )
+    )
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     self assert: (Erlang oauth_oidcc check_claim_sources: both with: false) isOk
     // No sources, or claims that are not a map: nothing to check.
@@ -297,13 +294,14 @@ TestCase subclass: NativeLayerTest
     gitlab := (OAuthServer
       fromDiscovery: self.provider issuer
       preset: ProviderPresets gitlab
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
-    self
-      assertOk: (Erlang oauth_oidcc
-        retrieve_token: gitlab context
-        with: public
-        with: self codeParams)
+    self assertOk: (Erlang oauth_oidcc
+      retrieve_token: gitlab context
+      with: public
+      with: self codeParams
+    )
     seen := self.provider lastTokenRequest
     self assert: ((seen at: #form) at: "client_id") equals: FixtureProvider clientId
     self deny: ((seen at: #headers) includesKey: "authorization")

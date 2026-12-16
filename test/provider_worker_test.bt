@@ -45,10 +45,8 @@ TestCase subclass: ProviderWorkerTest
     n
 
   start: preset :: Dictionary -> ProviderWorker =>
-    self.worker := (ProviderWorker
-      issuer: self.provider issuer
-      preset: preset
-      options: self unsafe) unwrap
+    self.worker := (ProviderWorker issuer: self.provider issuer preset: preset options: self unsafe
+    ) unwrap
     self.worker
 
   confidential -> Dictionary =>
@@ -87,7 +85,8 @@ TestCase subclass: ProviderWorkerTest
   exchange: server :: OAuthServer -> Dictionary =>
     self assertOk: (self retrieve: server client: self confidential)
 
-  render: term => Erlang unicode characters_to_binary: (Erlang io_lib format: "~p" with: #(term))
+  render: term =>
+    Erlang unicode characters_to_binary: (Erlang io_lib format: "~p" with: #(term))
 
   // ===== server =====
   testServerFromWorker =>
@@ -184,7 +183,8 @@ TestCase subclass: ProviderWorkerTest
         err := (ProviderWorker
           issuer: self.provider issuer
           preset: #{}
-          options: (self unsafe at: opt put: value)) error
+          options: (self unsafe at: opt put: value)
+        ) error
         self assert: err code equals: "config"
         self assert: (err description includesSubstring: opt asString)
       ]
@@ -195,7 +195,8 @@ TestCase subclass: ProviderWorkerTest
       err := (ProviderWorker
         issuer: self.provider issuer
         preset: #{}
-        options: (self unsafe at: #deadline put: value)) error
+        options: (self unsafe at: #deadline put: value)
+      ) error
       self assert: err code equals: "config"
       self assert: (err description includesSubstring: "deadline")
     ]
@@ -320,8 +321,11 @@ TestCase subclass: ProviderWorkerTest
     // (each would start its own oidcc backoff retry chain): the next
     // unknown kid, past the interval, is one direct load.
     self.provider keyId: "key-1"
-    worker := self
-      startWith: #{#backoffMin => 60000, #backoffMax => 60000, #minJwksReloadInterval => 200}
+    worker := self startWith: #{
+      #backoffMin => 60000,
+      #backoffMax => 60000,
+      #minJwksReloadInterval => 200
+    }
     server := self assertOk: worker server
     self.provider rotateKeyTo: "key-2"
     // Both the worker's reload and the direct load fail.
@@ -359,7 +363,8 @@ TestCase subclass: ProviderWorkerTest
     err := (ProviderWorker
       issuer: self.provider issuer
       preset: #{}
-      options: #{#allowUnsafeHttp => true, #bogus => 1}) error
+      options: #{#allowUnsafeHttp => true, #bogus => 1}
+    ) error
     self assert: err code equals: "config"
     self assert: (err description includesSubstring: "bogus")
 
@@ -382,7 +387,8 @@ TestCase subclass: ProviderWorkerTest
     err := (ProviderWorker
       issuer: self.provider issuer
       preset: #{}
-      options: #{#allowUnsafeHttp => true, #backoffType => #stop}) error
+      options: #{#allowUnsafeHttp => true, #backoffType => #stop}
+    ) error
     self assert: err code equals: "config"
 
   testPlainHttpJwksIsNeverFetched =>
@@ -396,18 +402,23 @@ TestCase subclass: ProviderWorkerTest
     self.worker := (ProviderWorker
       issuer: self.provider issuer
       preset: #{}
-      options: #{#allowUnsafeHttp => true, #backoffMin => 60000, #backoffMax => 60000}) unwrap
+      options: #{#allowUnsafeHttp => true, #backoffMin => 60000, #backoffMax => 60000}
+    ) unwrap
     tries := 0
     [log events isEmpty and: [tries < 100]] whileTrue: [
       tries := tries + 1
       Erlang timer sleep: 20
     ]
     log detach
-    self assert: log events equals: #(#{#reason => #insecure_url})
+    self
+      assert: log events
+      equals: #(#{#reason => #insecure_url})
     self
       assert: (Erlang gen_server call: self.worker oidccWorker with: #get_jwks)
       equals: #undefined
-    self assert: self.worker server error code equals: "insecure_endpoint"
+    self
+      assert: self.worker server error code
+      equals: "insecure_endpoint"
     self assert: self.worker isAlive
     log stop
 
@@ -429,7 +440,8 @@ TestCase subclass: ProviderWorkerTest
     self.worker := (ProviderWorker
       issuer: self.provider issuer
       preset: #{}
-      options: #{#allowUnsafeHttp => true, #backoffMin => 60000, #backoffMax => 60000}) unwrap
+      options: #{#allowUnsafeHttp => true, #backoffMin => 60000, #backoffMax => 60000}
+    ) unwrap
     self assertOk: self.worker server
     self.worker refresh
     self.worker refresh
@@ -461,7 +473,8 @@ TestCase subclass: ProviderWorkerTest
         #backoffMin => 50,
         #backoffMax => 400,
         #backoffType => #exponential
-      }) unwrap
+      }
+    ) unwrap
     self assertOk: self.worker server
     loads := [(self.provider hits: discovery) + (self.provider hits: "/jwks")]
     base := loads value
@@ -499,7 +512,8 @@ TestCase subclass: ProviderWorkerTest
     self.worker := (ProviderWorker
       issuer: "http://127.0.0.1:{srv port}"
       preset: #{}
-      options: #{#allowUnsafeHttp => true, #backoffMin => 60000, #backoffMax => 60000}) unwrap
+      options: #{#allowUnsafeHttp => true, #backoffMin => 60000, #backoffMax => 60000}
+    ) unwrap
     inner := self.worker oidccWorker
     // The first load is under way.
     Erlang timer sleep: 100
@@ -570,8 +584,11 @@ TestCase subclass: ProviderWorkerTest
 
   testSlowDirectLoadIsBoundedByDeadline =>
     self.provider keyId: "key-1"
-    worker := self
-      startWith: #{#backoffMin => 60000, #backoffMax => 60000, #minJwksReloadInterval => 0}
+    worker := self startWith: #{
+      #backoffMin => 60000,
+      #backoffMax => 60000,
+      #minJwksReloadInterval => 0
+    }
     server := self assertOk: worker server
     self.provider rotateKeyTo: "key-2"
     // The worker's reload and the direct load both fail: the worker then
@@ -610,7 +627,8 @@ TestCase subclass: ProviderWorkerTest
     (ProviderWorker
       issuer: "http://127.0.0.1:{port}"
       preset: #{}
-      options: #{#allowUnsafeHttp => true, #backoffMin => 60000, #backoffMax => 60000}) unwrap
+      options: #{#allowUnsafeHttp => true, #backoffMin => 60000, #backoffMax => 60000}
+    ) unwrap
 
   // ===== process =====
   testStatusShowsNoSecrets =>
@@ -649,11 +667,13 @@ TestCase subclass: ProviderWorkerTest
     self should: [ProviderWorker supervisionSpecFor: #{#preset => 1}] raise: #signal
     self should: [ProviderWorker supervisionSpecFor: #{}] raise: #signal
 
-  testStartBadConfigRaises => self should: [ProviderWorker start: #{}] raise: #signal
+  testStartBadConfigRaises =>
+    self should: [ProviderWorker start: #{}] raise: #signal
 
   // The running #provider child once it is no longer `old`.
   // The supervisor's #provider child (childWithId: answers it untyped).
-  providerChildOf: sup :: ProviderWorkerSup -> Dynamic => (sup childWithId: #provider) unwrap
+  providerChildOf: sup :: ProviderWorkerSup -> Dynamic =>
+    (sup childWithId: #provider) unwrap
 
   waitForRestartOf: old in: sup :: ProviderWorkerSup =>
     current := nil

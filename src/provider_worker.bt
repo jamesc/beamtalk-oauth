@@ -101,15 +101,15 @@ Actor subclass: ProviderWorker native: oauth_provider_worker
 
   /// As `preset:`, with options.
   class preset: preset :: Dictionary
-    options: opts :: Dictionary -> Result(ProviderWorker, OAuthError) =>
+      options: opts :: Dictionary -> Result(ProviderWorker, OAuthError) =>
     self startWith: #{#preset => preset, #options => opts}
 
   /// Start a worker for `issuer`, applying the preset's
   /// `#documentOverrides` and endpoints, with options (see the class
   /// comment).
   class issuer: issuer :: String
-    preset: preset :: Dictionary
-    options: opts :: Dictionary -> Result(ProviderWorker, OAuthError) =>
+      preset: preset :: Dictionary
+      options: opts :: Dictionary -> Result(ProviderWorker, OAuthError) =>
     self startWith: #{#issuer => issuer, #preset => preset, #options => opts}
 
   /// Start a worker from a Dictionary: `#issuer` (or the preset's),
@@ -142,13 +142,11 @@ Actor subclass: ProviderWorker native: oauth_provider_worker
   /// takes it), or the `OAuthError` for a bad one.
   class spawnArgsFor: config :: Dictionary -> Result(Dictionary, OAuthError) =>
     preset := config at: #preset ifAbsent: [#{}]
-    (preset isKindOf: Dictionary) ifFalse: [
-      ^Result error: (OAuthError config: "#preset must be a Dictionary")
-    ]
+    (preset isKindOf: Dictionary)
+      ifFalse: [^Result error: (OAuthError config: "#preset must be a Dictionary")]
     issuer := config at: #issuer ifAbsent: [preset at: #issuer ifAbsent: [nil]]
-    (issuer isKindOf: String) ifFalse: [
-      ^Result error: (OAuthError config: "no #issuer, and the preset names none")
-    ]
+    (issuer isKindOf: String)
+      ifFalse: [^Result error: (OAuthError config: "no #issuer, and the preset names none")]
     full := #{
       #issuer => issuer,
       #client => HTTPClient,

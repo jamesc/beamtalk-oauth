@@ -26,9 +26,8 @@ TestCase subclass: LiveGitlabTest
 
   testLiveGitlabLogin =>
     clientId := System getEnv: "OAUTH_LIVE_GITLAB_CLIENT_ID" default: ""
-    clientId isEmpty ifTrue: [
-      ^self skip: "set OAUTH_LIVE_GITLAB_CLIENT_ID to run the live GitLab login"
-    ]
+    clientId isEmpty
+      ifTrue: [^self skip: "set OAUTH_LIVE_GITLAB_CLIENT_ID to run the live GitLab login"]
     timeout := (System getEnv: "OAUTH_LIVE_TIMEOUT_MS" default: "300000") asInteger
     server := (OAuthServer fromPreset: ProviderPresets gitlab) unwrap
     rx := LoopbackReceiver start unwrap
@@ -43,10 +42,10 @@ TestCase subclass: LiveGitlabTest
   urlFile -> String => "_build/live_gitlab_authorize_url.txt"
 
   login: server :: OAuthServer
-    client: clientId :: String
-    receiver: rx :: LoopbackReceiver
-    store: store :: SessionStore
-    timeout: timeout :: Integer =>
+      client: clientId :: String
+      receiver: rx :: LoopbackReceiver
+      store: store :: SessionStore
+      timeout: timeout :: Integer =>
     reg := (ClientRegistration forClient: clientId redirect: rx redirectUri) unwrap
     sess := OAuthSession newSessionFor: server client: reg
     (store create: sess boundTo: rx binding) unwrap

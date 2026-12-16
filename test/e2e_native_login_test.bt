@@ -36,14 +36,13 @@ TestCase subclass: E2eNativeLoginTest
   // advertises only client_secret_basic/post, so the exchange works only
   // if the gitlab preset's document override (adding `none`) reaches
   // oidcc.
-  preset -> Dictionary => #{#documentOverrides => (ProviderPresets gitlab at: #documentOverrides)}
+  preset -> Dictionary =>
+    #{#documentOverrides => (ProviderPresets gitlab at: #documentOverrides)}
 
   // Step 1, one-shot: discover the provider.
   discovered -> OAuthServer =>
-    (OAuthServer
-      fromDiscovery: self.provider issuer
-      preset: self preset
-      options: self unsafe) unwrap
+    (OAuthServer fromDiscovery: self.provider issuer preset: self preset options: self unsafe
+    ) unwrap
 
   // Step 1, long-running: a ProviderWorker (the caller stops it).
   startWorker -> ProviderWorker =>
@@ -77,17 +76,13 @@ TestCase subclass: E2eNativeLoginTest
   // Steps 3-7 up to the raw callback query: registration, session,
   // authorize URL, browser hop, await. Answers `{reg, sess, query}`.
   signIn: server :: OAuthServer -> Tuple =>
-    reg := (ClientRegistration
-      forClient: FixtureProvider clientId
-      redirect: self.rx redirectUri) unwrap
+    reg := (ClientRegistration forClient: FixtureProvider clientId redirect: self.rx redirectUri
+    ) unwrap
     sess := OAuthSession newSessionFor: server client: reg
     (self.store create: sess boundTo: self.rx binding) unwrap
     self.rx expectState: sess state
-    url := (OAuthFlows
-      authorizeUrl: server
-      client: reg
-      scopes: #("openid", "profile")
-      session: sess) unwrap
+    url := (OAuthFlows authorizeUrl: server client: reg scopes: #("openid", "profile") session: sess
+    ) unwrap
     self assert: (self browse: url) equals: 200
     query := (self.rx awaitCallback: 5000) unwrap
     {reg, sess, query}
@@ -112,35 +107,50 @@ TestCase subclass: E2eNativeLoginTest
     form := self.provider lastTokenRequest at: #form
     challenge := ((self.provider lastRequestTo: "/authorize") at: #query) at: "code_challenge"
     verifier := form at: "code_verifier"
-    self assert: verifier equals: sess codeVerifier
+    self
+      assert: verifier
+      equals: sess codeVerifier
     self
       assert: ((Erlang crypto hash: #sha256 with: verifier) asBase64Url replaceAll: "=" with: "")
       equals: challenge
-    self assert: (form at: "grant_type") equals: "authorization_code"
-    self assert: (form at: "code") equals: "code-1"
-    self assert: (form at: "redirect_uri") equals: self.rx redirectUri
-    self assert: (form at: "client_id") equals: FixtureProvider clientId
+    self
+      assert: (form at: "grant_type")
+      equals: "authorization_code"
+    self
+      assert: (form at: "code")
+      equals: "code-1"
+    self
+      assert: (form at: "redirect_uri")
+      equals: self.rx redirectUri
+    self
+      assert: (form at: "client_id")
+      equals: FixtureProvider clientId
     self deny: (form includesKey: "client_secret")
     self deny: ((self.provider lastTokenRequest at: #headers) includesKey: "authorization")
     // Step 8: userinfo, token info, refresh (merged), revoke.
     info := (OAuthFlows userInfo: server client: reg tokenSet: toks) unwrap
     self assert: (info at: "sub") equals: toks subject
     infoServer := server withTokenInfoEndpoint: "{server issuer}/tokeninfo"
-    self.provider
-      tokenInfo: #{
-        "sub" => "user-1",
-        "aud" => FixtureProvider clientId,
-        "scope" => "openid profile",
-        "expires_in" => 3000
-      }
+    self.provider tokenInfo: #{
+      "sub" => "user-1",
+      "aud" => FixtureProvider clientId,
+      "scope" => "openid profile",
+      "expires_in" => 3000
+    }
     tokenInfo := (OAuthFlows tokenInfo: infoServer client: reg token: toks) unwrap
     self assert: (tokenInfo at: #active)
     self assert: (tokenInfo at: #subject) equals: toks subject
     self.provider tokenFields: #{"access_token" => "at-2", "refresh_token" => nil}
     fresh := (OAuthFlows refresh: server client: reg tokenSet: toks) unwrap
-    self assert: fresh accessToken equals: "at-2"
-    self assert: fresh refreshToken equals: "rt-1"
-    self assert: fresh subject equals: toks subject
+    self
+      assert: fresh accessToken
+      equals: "at-2"
+    self
+      assert: fresh refreshToken
+      equals: "rt-1"
+    self
+      assert: fresh subject
+      equals: toks subject
     self
       assert: ((self.provider lastTokenRequest at: #form) at: "grant_type")
       equals: "refresh_token"
@@ -201,17 +211,13 @@ TestCase subclass: E2eNativeLoginTest
   // the redirect: answers `{reg, sess, location}`, where `location` is the
   // real callback URL the provider sent the browser to.
   authorizeOnly: server :: OAuthServer -> Tuple =>
-    reg := (ClientRegistration
-      forClient: FixtureProvider clientId
-      redirect: self.rx redirectUri) unwrap
+    reg := (ClientRegistration forClient: FixtureProvider clientId redirect: self.rx redirectUri
+    ) unwrap
     sess := OAuthSession newSessionFor: server client: reg
     (self.store create: sess boundTo: self.rx binding) unwrap
     self.rx expectState: sess state
-    url := (OAuthFlows
-      authorizeUrl: server
-      client: reg
-      scopes: #("openid", "profile")
-      session: sess) unwrap
+    url := (OAuthFlows authorizeUrl: server client: reg scopes: #("openid", "profile") session: sess
+    ) unwrap
     authorize := (HTTPClient get: url) unwrap
     self assert: authorize status equals: 302
     {reg, sess, self header: "location" in: authorize}
@@ -233,8 +239,8 @@ TestCase subclass: E2eNativeLoginTest
 
   // The completion helper against `server`, default cap.
   complete: server :: OAuthServer
-    client: reg :: ClientRegistration
-    timeout: ms :: Integer -> Result =>
+      client: reg :: ClientRegistration
+      timeout: ms :: Integer -> Result =>
     OAuthFlows
       completeLoopbackLogin: self.rx
       server: server
@@ -244,9 +250,9 @@ TestCase subclass: E2eNativeLoginTest
 
   // The completion helper against `server`, with `maxRearms` re-arms.
   complete: server :: OAuthServer
-    client: reg :: ClientRegistration
-    timeout: ms :: Integer
-    maxRearms: n :: Integer -> Result =>
+      client: reg :: ClientRegistration
+      timeout: ms :: Integer
+      maxRearms: n :: Integer -> Result =>
     OAuthFlows
       completeLoopbackLogin: self.rx
       server: server

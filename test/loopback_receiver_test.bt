@@ -85,7 +85,8 @@ TestCase subclass: LoopbackReceiverTest
   testOtherMethodOnCallbackAnswers404 =>
     resp := (HTTPClient
       post: "http://127.0.0.1:{self.rx port}/callback?code=posted&state={self expected}"
-      body: "") unwrap
+      body: ""
+    ) unwrap
     self assert: resp status equals: 404
     self callback: "code=got"
     query := (self.rx awaitCallback: 5000) unwrap
@@ -149,7 +150,8 @@ TestCase subclass: LoopbackReceiverTest
     resp := (HTTPClient
       request: #HEAD
       url: self.rx redirectUri ++ "?code=head&state={self expected}"
-      options: #{}) unwrap
+      options: #{}
+    ) unwrap
     self assert: resp status equals: 404
     self callback: "code=got"
     query := (self.rx awaitCallback: 5000) unwrap
@@ -168,13 +170,12 @@ TestCase subclass: LoopbackReceiverTest
     gate := LoopbackGate spawn
     gate expectHost: "127.0.0.1:4000"
     gate expectState: "s1"
-    rebound := HTTPRequest
-      new: #{
-        #method => "GET",
-        #path => "/callback",
-        #headers => #(#("host", "evil.example:4000")),
-        #queryParams => #{"code" => "rebound", "state" => "s1"}
-      }
+    rebound := HTTPRequest new: #{
+      #method => "GET",
+      #path => "/callback",
+      #headers => #(#("host", "evil.example:4000")),
+      #queryParams => #{"code" => "rebound", "state" => "s1"}
+    }
     raw := "code=rebound&state=s1"
     self assert: (gate handle: rebound rawQuery: raw) status equals: 404
     good := rebound withHeaders: #(#("Host", "127.0.0.1:4000"))
@@ -249,12 +250,8 @@ TestCase subclass: LoopbackReceiverTest
   // --- BT-4569: only a callback carrying the flow's state is recorded ---
   testJunkCallbacksBeforeTheRealOneDoNotBlockIt =>
     junk := #(
-      "/callback",
-      "/callback?code=junk",
-      "/callback?code=junk&state=wrong",
-      "/callback?error=access_denied",
-      "/callback?state=",
-      "/callback?state"
+      "/callback", "/callback?code=junk", "/callback?code=junk&state=wrong",
+      "/callback?error=access_denied", "/callback?state=", "/callback?state"
     )
     junk do: [:path | self assert: (self browse: path) unwrap status equals: 404]
     self assert: (self callback: "code=real") unwrap status equals: 200
@@ -314,7 +311,9 @@ TestCase subclass: LoopbackReceiverTest
     self
       assert: (HTTPClient get: other redirectUri ++ "?code=late&state=s9") unwrap status
       equals: 200
-    self assert: ((other awaitCallback: 5000) unwrap at: "code") equals: "late"
+    self
+      assert: ((other awaitCallback: 5000) unwrap at: "code")
+      equals: "late"
 
   testExpectStateAnswersTheReceiver =>
     other := LoopbackReceiver start unwrap
@@ -360,13 +359,12 @@ TestCase subclass: LoopbackReceiverTest
     gate := LoopbackGate spawn
     gate expectHost: "127.0.0.1:4000"
     gate expectState: "s1"
-    req := HTTPRequest
-      new: #{
-        #method => "GET",
-        #path => "/callback",
-        #headers => #(#("host", "127.0.0.1:4000")),
-        #queryParams => #{"code" => "smuggled", "state" => "s1"}
-      }
+    req := HTTPRequest new: #{
+      #method => "GET",
+      #path => "/callback",
+      #headers => #(#("host", "127.0.0.1:4000")),
+      #queryParams => #{"code" => "smuggled", "state" => "s1"}
+    }
     self assert: (gate handle: req rawQuery: nil) status equals: 404
     self assert: (gate handle: req rawQuery: "code=a&state=s1&state=s1") status equals: 404
     self assert: gate refusedCount equals: 2
@@ -471,7 +469,9 @@ TestCase subclass: LoopbackReceiverTest
     self assert: ((other awaitCallback: 5000) unwrap at: "code") equals: "slow"
 
   testLifetimeOutOfRangeAnswersConfigError =>
-    self assert: (LoopbackReceiver startWithLifetime: 0) error code equals: "config"
+    self
+      assert: (LoopbackReceiver startWithLifetime: 0) error code
+      equals: "config"
     self
       assert: (LoopbackReceiver startWithLifetime: LoopbackReceiver maxTimeout + 1) error code
       equals: "config"
@@ -489,9 +489,8 @@ TestCase subclass: LoopbackReceiverTest
       starter := [Timer sleep: 60000] fork
       gate := LoopbackGate spawnWith: #{#starter => starter}
       Erlang erlang exit: starter with: #kill
-      outcome := Result tryDo: [
-        gate listenWith: (LoopbackReceiver handlerFor: gate) lifetime: 60000
-      ]
+      outcome := Result
+        tryDo: [gate listenWith: (LoopbackReceiver handlerFor: gate) lifetime: 60000]
       outcome isOk ifTrue: [
         srv := outcome value
         100 timesRepeat: [srv isAlive ifTrue: [Timer sleep: 20]]
@@ -517,9 +516,7 @@ TestCase subclass: LoopbackReceiverTest
       "/callback?error=&state={st}",
       "/callback?scope=a&state={st}"
     )
-      do: [:path |
-        self assert: (self browse: path) unwrap status equals: 404
-      ]
+      do: [:path | self assert: (self browse: path) unwrap status equals: 404]
     self callback: "code=real"
     self assert: ((self.rx awaitCallback: 5000) unwrap at: "code") equals: "real"
 
@@ -530,11 +527,15 @@ TestCase subclass: LoopbackReceiverTest
 
   testWrongIssuerIsRefusedAndKeepsTheSlot =>
     self.rx expectIssuer: "https://idp.test"
-    self assert: (self callback: "code=junk&iss=https%3A%2F%2Fevil.test") unwrap status equals: 404
+    self
+      assert: (self callback: "code=junk&iss=https%3A%2F%2Fevil.test") unwrap status
+      equals: 404
     self
       assert: (self callback: "error=access_denied&iss=https%3A%2F%2Fevil.test") unwrap status
       equals: 404
-    self assert: (self callback: "code=real&iss=https%3A%2F%2Fidp.test") unwrap status equals: 200
+    self
+      assert: (self callback: "code=real&iss=https%3A%2F%2Fidp.test") unwrap status
+      equals: 200
     query := (self.rx awaitCallback: 5000) unwrap
     self assert: (query at: "code") equals: "real"
     self assert: (query at: "iss") equals: "https://idp.test"
@@ -590,16 +591,10 @@ TestCase subclass: LoopbackReceiverTest
     // RFC 6749: a code is printable ASCII, an error code excludes `"`
     // and `\`; no provider sends anything else.
     #(
-      "code=a%0Ab",
-      "code=ab%0A",
-      "code=%C3%A9",
-      "error=bad%22code",
-      "error=a%5Cb",
+      "code=a%0Ab", "code=ab%0A", "code=%C3%A9", "error=bad%22code", "error=a%5Cb",
       "error=access_denied%0A"
     )
-      do: [:q |
-        self assert: (self callback: q) unwrap status equals: 404
-      ]
+      do: [:q | self assert: (self callback: q) unwrap status equals: 404]
     self callback: "code=real"
     self assert: ((self.rx awaitCallback: 5000) unwrap at: "code") equals: "real"
 

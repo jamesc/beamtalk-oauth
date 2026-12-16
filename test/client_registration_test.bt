@@ -16,7 +16,8 @@ TestCase subclass: ClientRegistrationTest
     reg := (ClientRegistration
       forClient: "app"
       secret: "s3cret-value"
-      redirect: "https://app.example.com/cb") unwrap
+      redirect: "https://app.example.com/cb"
+    ) unwrap
     self assert: reg clientSecret equals: "s3cret-value"
 
   testHttpsAccepted =>
@@ -57,7 +58,8 @@ TestCase subclass: ClientRegistrationTest
     reg := (ClientRegistration
       forClient: "app"
       secret: "s3cret-value"
-      redirect: "https://app.example.com/cb") unwrap
+      redirect: "https://app.example.com/cb"
+    ) unwrap
     self deny: (reg printString includesSubstring: "s3cret-value")
     self assert: (reg printString includesSubstring: "[redacted]")
     self assert: (reg printString includesSubstring: "app")
@@ -66,23 +68,23 @@ TestCase subclass: ClientRegistrationTest
     reg := (ClientRegistration
       forClient: "app"
       secret: "s3cret-value"
-      redirect: "https://app.example.com/cb") unwrap
+      redirect: "https://app.example.com/cb"
+    ) unwrap
     self deny: ((Json generate: reg) includesSubstring: "s3cret-value")
 
   testHttpsLocalhostRejected =>
     self assert: (self codeFor: "https://localhost/cb") equals: "insecure_endpoint"
     self assert: (self codeFor: "http://app.localhost:8080/cb") equals: "insecure_endpoint"
 
-  testUserinfoRejected => self assert: (self codeFor: "http://x@127.0.0.1/cb") equals: "config"
+  testUserinfoRejected =>
+    self assert: (self codeFor: "http://x@127.0.0.1/cb") equals: "config"
 
   testUppercaseLoopbackSchemeAccepted =>
     self assert: (self codeFor: "HTTP://127.0.0.1:9000/cb") equals: "ok"
 
   testEmptySecretMeansPublicClient =>
-    reg := (ClientRegistration
-      forClient: "app"
-      secret: ""
-      redirect: "https://app.example.com/cb") unwrap
+    reg := (ClientRegistration forClient: "app" secret: "" redirect: "https://app.example.com/cb"
+    ) unwrap
     self assert: reg clientSecret equals: nil
 
   testCheckRedirectForUnvalidatedCopies =>

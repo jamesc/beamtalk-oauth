@@ -7,15 +7,33 @@ TestCase subclass: OAuthErrorTest
   bin: text => Binary fromIolist: #(text)
 
   testLocalConstructors =>
-    self assert: (OAuthError transport: "x") code equals: "transport"
-    self assert: (OAuthError parse: "x") code equals: "parse"
-    self assert: (OAuthError config: "x") code equals: "config"
-    self assert: (OAuthError insecureEndpoint: "x") code equals: "insecure_endpoint"
-    self assert: OAuthError expiredSession code equals: "expired_session"
-    self assert: OAuthError reusedState code equals: "reused_state"
-    self assert: OAuthError sessionMismatch code equals: "session_mismatch"
-    self assert: OAuthError callbackTimeout code equals: "callback_timeout"
-    self assert: OAuthError sessionStoreFull code equals: "session_store_full"
+    self
+      assert: (OAuthError transport: "x") code
+      equals: "transport"
+    self
+      assert: (OAuthError parse: "x") code
+      equals: "parse"
+    self
+      assert: (OAuthError config: "x") code
+      equals: "config"
+    self
+      assert: (OAuthError insecureEndpoint: "x") code
+      equals: "insecure_endpoint"
+    self
+      assert: OAuthError expiredSession code
+      equals: "expired_session"
+    self
+      assert: OAuthError reusedState code
+      equals: "reused_state"
+    self
+      assert: OAuthError sessionMismatch code
+      equals: "session_mismatch"
+    self
+      assert: OAuthError callbackTimeout code
+      equals: "callback_timeout"
+    self
+      assert: OAuthError sessionStoreFull code
+      equals: "session_store_full"
     self
       assert: (OAuthError callbackTimeoutRefusing: 0) description
       equals: OAuthError callbackTimeout description
@@ -50,7 +68,9 @@ TestCase subclass: OAuthErrorTest
     self assert: e status equals: 500
 
   testAtomReason =>
-    self assert: (OAuthError fromOidcc: #token_expired) code equals: "token_expired"
+    self
+      assert: (OAuthError fromOidcc: #token_expired) code
+      equals: "token_expired"
     self
       assert: (OAuthError fromOidcc: #no_supported_auth_method) code
       equals: "no_supported_auth_method"
@@ -70,8 +90,12 @@ TestCase subclass: OAuthErrorTest
 
   testHttpClientIsTransport =>
     e := OAuthError fromOidcc: {#http_client, self bin: "Could not open connection (econnrefused)"}
-    self assert: e code equals: "transport"
-    self assert: e description equals: "Could not open connection (econnrefused)"
+    self
+      assert: e code
+      equals: "transport"
+    self
+      assert: e description
+      equals: "Could not open connection (econnrefused)"
     self
       assert: (OAuthError fromOidcc: {#http_client, #streaming_request_body}) description
       equals: "streaming_request_body"
@@ -84,8 +108,11 @@ TestCase subclass: OAuthErrorTest
     ]
 
   testInsecureEndpointNamesField =>
-    e := OAuthError
-      fromOidcc: {#insecure_endpoint, #token_endpoint, self bin: "http://a.test/token"}
+    e := OAuthError fromOidcc: {
+      #insecure_endpoint,
+      #token_endpoint,
+      self bin: "http://a.test/token"
+    }
     self assert: e code equals: "insecure_endpoint"
     self assert: e description equals: "token_endpoint must be https: http://a.test/token"
 
@@ -147,8 +174,10 @@ TestCase subclass: OAuthErrorTest
     self assert: (e detail at: 2) equals: "[redacted]"
 
   testDetailRedactsEmbeddedJwt =>
-    e := OAuthError
-      fromOidcc: {#bad, self bin: "token was eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiIxIn0 rejected"}
+    e := OAuthError fromOidcc: {
+      #bad,
+      self bin: "token was eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiIxIn0 rejected"
+    }
     self assert: (e detail at: 2) equals: "[redacted]"
 
   testDetailRedactsCallbackUrl =>
@@ -156,8 +185,12 @@ TestCase subclass: OAuthErrorTest
     self assert: (e detail at: 2) equals: "[redacted]"
 
   testDetailRedactsSecretRecords =>
-    e := OAuthError
-      fromOidcc: {#bad, {#oidcc_token, 1, 2, 3}, {#oidcc_client_context, #x}, {#jose_jwk, #y}}
+    e := OAuthError fromOidcc: {
+      #bad,
+      {#oidcc_token, 1, 2, 3},
+      {#oidcc_client_context, #x},
+      {#jose_jwk, #y}
+    }
     self assert: (e detail at: 2) equals: "[redacted]"
     self assert: (e detail at: 3) equals: "[redacted]"
     self assert: (e detail at: 4) equals: "[redacted]"
@@ -185,12 +218,11 @@ TestCase subclass: OAuthErrorTest
   testScrubRemovesSecretsInStringValues =>
     // A body from Json parse: holds Strings (as TokenRevocation's errors
     // do), not raw binaries.
-    json := Json
-      generate: #{
-        "error" => "invalid_request",
-        "token" => "rt-1",
-        "error_description" => "bad token rt-1"
-      }
+    json := Json generate: #{
+      "error" => "invalid_request",
+      "token" => "rt-1",
+      "error_description" => "bad token rt-1"
+    }
     body := (Json parse: json) unwrap
     self assert: (body isKindOf: Dictionary)
     (body isKindOf: Dictionary) ifTrue: [self assert: ((body at: "token") isKindOf: String)]

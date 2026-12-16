@@ -5,16 +5,15 @@ TestCase subclass: TokenSetTest
   field: tokens = nil
 
   setUp =>
-    self.tokens := TokenSet
-      new: #{
-        #accessToken => "access-AAA111",
-        #expiresIn => 3600,
-        #obtainedAt => 1000,
-        #refreshToken => "refresh-RRR222",
-        #scope => "openid read_user",
-        #idTokenClaims => #{"sub" => "42", "iss" => "https://gitlab.com"},
-        #idToken => "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln"
-      }
+    self.tokens := TokenSet new: #{
+      #accessToken => "access-AAA111",
+      #expiresIn => 3600,
+      #obtainedAt => 1000,
+      #refreshToken => "refresh-RRR222",
+      #scope => "openid read_user",
+      #idTokenClaims => #{"sub" => "42", "iss" => "https://gitlab.com"},
+      #idToken => "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiI0MiJ9.c2ln"
+    }
 
   testIsExpiredAtBoundary =>
     self deny: (self.tokens isExpiredAt: 4599)
@@ -39,7 +38,8 @@ TestCase subclass: TokenSetTest
     self deny: fresh isExpired
     self deny: fresh needsRefresh
 
-  testBearerHeader => self assert: self.tokens bearerHeader equals: "Bearer access-AAA111"
+  testBearerHeader =>
+    self assert: self.tokens bearerHeader equals: "Bearer access-AAA111"
 
   testSubject => self assert: self.tokens subject equals: "42"
 
@@ -51,16 +51,15 @@ TestCase subclass: TokenSetTest
     self assert: (TokenSet new withIdTokenClaims: claims) subject equals: "77"
 
   testMergeResponseValuesWin =>
-    response := TokenSet
-      new: #{
-        #accessToken => "access-BBB333",
-        #expiresIn => 7200,
-        #obtainedAt => 5000,
-        #refreshToken => "refresh-NEW",
-        #scope => "openid",
-        #idTokenClaims => #{"sub" => "42", "iat" => 5000},
-        #idToken => "eyJ.new.jwt"
-      }
+    response := TokenSet new: #{
+      #accessToken => "access-BBB333",
+      #expiresIn => 7200,
+      #obtainedAt => 5000,
+      #refreshToken => "refresh-NEW",
+      #scope => "openid",
+      #idTokenClaims => #{"sub" => "42", "iat" => 5000},
+      #idToken => "eyJ.new.jwt"
+    }
     merged := self.tokens mergedWith: response
     self assert: merged accessToken equals: "access-BBB333"
     self assert: merged expiresIn equals: 7200
@@ -71,8 +70,11 @@ TestCase subclass: TokenSetTest
     self assert: (merged idTokenClaims at: "iat") equals: 5000
 
   testMergeCarriesForwardOmittedValues =>
-    response := TokenSet
-      new: #{#accessToken => "access-BBB333", #expiresIn => 7200, #obtainedAt => 5000}
+    response := TokenSet new: #{
+      #accessToken => "access-BBB333",
+      #expiresIn => 7200,
+      #obtainedAt => 5000
+    }
     merged := self.tokens mergedWith: response
     self assert: merged accessToken equals: "access-BBB333"
     self assert: merged expiresIn equals: 7200

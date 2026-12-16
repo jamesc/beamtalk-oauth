@@ -156,9 +156,9 @@ typed Value subclass: LoopbackReceiver
   /// `lifetimeMs` is outside `1..maxTimeout`.
   class startWithLifetime: lifetimeMs :: Integer -> Result(LoopbackReceiver, OAuthError) =>
     ((lifetimeMs < 1) or: [lifetimeMs > self maxTimeout]) ifTrue: [
-      ^Result
-        error: (OAuthError
-          config: "LoopbackReceiver lifetime must be between 1 and {self maxTimeout} ms")
+      ^Result error: (OAuthError
+        config: "LoopbackReceiver lifetime must be between 1 and {self maxTimeout} ms"
+      )
     ]
     binding := Secrets generate
     // The gate monitors this process from its own `initialize`, and
@@ -197,8 +197,8 @@ typed Value subclass: LoopbackReceiver
   /// arrives from the gate process `gatePid`, `timeoutMs` passes
   /// (`#timeout`) or the gate exits (`#stopped`).
   class await: tag :: Reference
-    from: gatePid :: Pid
-    timeout: timeoutMs :: Integer -> Result(Dictionary, Object) =>
+      from: gatePid :: Pid
+      timeout: timeoutMs :: Integer -> Result(Dictionary, Object) =>
     // `{callback, Query}`, `timeout` or `stopped` from the native module.
     answer := Erlang oauth_loopback await: tag gate: gatePid timeout: timeoutMs
     answer match: [
@@ -268,11 +268,11 @@ typed Value subclass: LoopbackReceiver
   /// must `stop` it when done. Every error still stops the listener as
   /// `awaitCallback:` does.
   awaitCallback: timeoutMs :: Integer
-    keepListening: keep :: Boolean -> Result(Dictionary, OAuthError) =>
+      keepListening: keep :: Boolean -> Result(Dictionary, OAuthError) =>
     ((timeoutMs < 0) or: [timeoutMs > self class maxTimeout]) ifTrue: [
-      ^Result
-        error: (OAuthError
-          config: "awaitCallback: timeout must be between 0 and {self class maxTimeout} ms")
+      ^Result error: (OAuthError
+        config: "awaitCallback: timeout must be between 0 and {self class maxTimeout} ms"
+      )
     ]
     tag := Reference new
     registered := Result tryDo: [self.gate awaitFrom: Pid current tag: tag]
@@ -281,32 +281,30 @@ typed Value subclass: LoopbackReceiver
       ^Result error: (OAuthError config: "LoopbackReceiver is stopped")
     ]
     registered value =:= #noState ifTrue: [
-      ^Result
-        error: (OAuthError
-          config: "call expectState: on the LoopbackReceiver before opening the authorize URL")
+      ^Result error: (OAuthError
+        config: "call expectState: on the LoopbackReceiver before opening the authorize URL"
+      )
     ]
     registered value =:= #busy ifTrue: [
       ^Result
         error: (OAuthError config: "another process is already waiting on this LoopbackReceiver")
     ]
     registered value =:= #held ifTrue: [
-      ^Result
-        error: (OAuthError
-          config: "this LoopbackReceiver already answered its callback; rearm it before waiting again")
+      ^Result error: (OAuthError
+        config: "this LoopbackReceiver already answered its callback; rearm it before waiting again"
+      )
     ]
     gatePid := self.gate pid
     outcome := self class await: tag from: gatePid timeout: timeoutMs
     (keep and: [outcome isOk]) ifTrue: [^Result ok: outcome value]
     refused := 0
-    (outcome isError and: [outcome error =:= #timeout]) ifTrue: [
-      refused := [self.gate refusedCount] on: Error do: [:e | 0]
-    ]
+    (outcome isError and: [outcome error =:= #timeout])
+      ifTrue: [refused := [self.gate refusedCount] on: Error do: [:e | 0]]
     self stop
     // A callback that raced the timeout may already be in the mailbox:
     // take it, which also leaves no stray message behind.
-    (outcome isError and: [outcome error =:= #timeout]) ifTrue: [
-      outcome := self class await: tag from: gatePid timeout: 0
-    ]
+    (outcome isError and: [outcome error =:= #timeout])
+      ifTrue: [outcome := self class await: tag from: gatePid timeout: 0]
     outcome
       ifOk: [:query | Result ok: query]
       ifError: [:reason |
@@ -347,9 +345,8 @@ typed Value subclass: LoopbackReceiver
   /// even when the server's shutdown fails. The server gets 10 s, more
   /// than the 5 s its own engine shutdown may take.
   stop -> Symbol =>
-    self.server isNil ifFalse: [
-      [self.server stopWith: #normal timeout: 10000] on: Error do: [:e | nil]
-    ]
+    self.server isNil
+      ifFalse: [[self.server stopWith: #normal timeout: 10000] on: Error do: [:e | nil]]
     self.gate isNil ifFalse: [[self.gate stop] on: Error do: [:e | nil]]
     #ok
 
@@ -361,4 +358,5 @@ typed Value subclass: LoopbackReceiver
   printString -> String => "LoopbackReceiver({self redirectUri})"
 
   /// The JSON shape, with the binding redacted.
-  asJson -> Dictionary => #{"redirectUri" => self redirectUri, "binding" => OAuthError redacted}
+  asJson -> Dictionary =>
+    #{"redirectUri" => self redirectUri, "binding" => OAuthError redacted}

@@ -37,14 +37,13 @@ typed Value subclass: OAuthSession
   /// verifier from `Secrets generate`, and the server's issuer and the
   /// registration's redirect URI.
   class newSessionFor: server :: OAuthServer client: reg :: ClientRegistration -> OAuthSession =>
-    self
-      new: #{
-        #state => Secrets generate,
-        #nonce => Secrets generate,
-        #codeVerifier => Secrets generate,
-        #issuer => server issuer,
-        #redirectUri => reg redirectUri
-      }
+    self new: #{
+      #state => Secrets generate,
+      #nonce => Secrets generate,
+      #codeVerifier => Secrets generate,
+      #issuer => server issuer,
+      #redirectUri => reg redirectUri
+    }
 
   /// The JSON mapping. `nonce` and `codeVerifier` are always redacted,
   /// whatever their value.

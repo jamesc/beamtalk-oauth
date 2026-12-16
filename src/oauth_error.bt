@@ -42,10 +42,12 @@ typed Value subclass: OAuthError
     self code: "transport" description: description
 
   /// A response or callback could not be parsed.
-  class parse: description :: String -> OAuthError => self code: "parse" description: description
+  class parse: description :: String -> OAuthError =>
+    self code: "parse" description: description
 
   /// The caller's configuration is invalid.
-  class config: description :: String -> OAuthError => self code: "config" description: description
+  class config: description :: String -> OAuthError =>
+    self code: "config" description: description
 
   /// A plain-HTTP endpoint or a non-loopback http redirect was refused.
   class insecureEndpoint: description :: String -> OAuthError =>
@@ -79,8 +81,8 @@ typed Value subclass: OAuthError
     refused =:= 0 ifTrue: [^self callbackTimeout withDetail: 0]
     (self
       code: "callback_timeout"
-      description: "no matching callback before the timeout; {refused} callback(s) with a missing, wrong or repeated state, code or error were refused")
-      withDetail: refused
+      description: "no matching callback before the timeout; {refused} callback(s) with a missing, wrong or repeated state, code or error were refused"
+    ) withDetail: refused
 
   /// Map an `oidcc` error reason to an `OAuthError`.
   ///
@@ -102,7 +104,8 @@ typed Value subclass: OAuthError
   /// depth.
   /// `undefined`, `true` and `false` are not reasons and answer `transport`.
   /// `detail` always holds the redacted original term (see `redact:`).
-  class fromOidcc: reason :: Object -> OAuthError => self fromOidcc: reason secrets: #()
+  class fromOidcc: reason :: Object -> OAuthError =>
+    self fromOidcc: reason secrets: #()
 
   /// As `fromOidcc:`, with every text in the reason that contains one of
   /// `secrets` (the tokens and client secret the request carried) replaced
@@ -112,9 +115,8 @@ typed Value subclass: OAuthError
     // An FFI `{error, R}` arrives as `Result error:` an Exception whose
     // `reason` is `R`.
     term := (reason isKindOf: Exception) ifTrue: [reason reason] ifFalse: [reason]
-    [(term isKindOf: Tuple) and: [(term size =:= 2) and: [(term at: 1) =:= #error]]] whileTrue: [
-      term := term at: 2
-    ]
+    [(term isKindOf: Tuple) and: [(term size =:= 2) and: [(term at: 1) =:= #error]]]
+      whileTrue: [term := term at: 2]
     term := self scrub: term secrets: secrets
     detail := self redact: term
     tag := (term isKindOf: Symbol)
@@ -125,36 +127,34 @@ typed Value subclass: OAuthError
           ifFalse: [nil]
       ]
     (tag isNil or: [#(#undefined, #true, #false) includes: tag]) ifTrue: [
-      ^self
-        new: #{#code => "transport", #description => "unexpected oidcc error", #detail => detail}
+      ^self new: #{
+        #code => "transport",
+        #description => "unexpected oidcc error",
+        #detail => detail
+      }
     ]
-    (tag =:= #http_client and: [term isKindOf: Tuple]) ifTrue: [
-      ^self fromHttpClient: term detail: detail
-    ]
+    (tag =:= #http_client and: [term isKindOf: Tuple])
+      ifTrue: [^self fromHttpClient: term detail: detail]
     tag =:= #deadline_exceeded ifTrue: [
-      ^self
-        new: #{
-          #code => "transport",
-          #description => "deadline exceeded: the operation did not finish within its #deadline",
-          #detail => detail
-        }
+      ^self new: #{
+        #code => "transport",
+        #description => "deadline exceeded: the operation did not finish within its #deadline",
+        #detail => detail
+      }
     ]
     ((tag =:= #insecure_endpoint and: [term isKindOf: Tuple]) and: [term size =:= 3]) ifTrue: [
       field := (self textOf: (term at: 2)) ifNil: ["endpoint"]
       url := (self textOf: (term at: 3)) ifNil: [""]
-      ^self
-        new: #{
-          #code => "insecure_endpoint",
-          #description => "{field} must be https: {url}",
-          #detail => detail
-        }
+      ^self new: #{
+        #code => "insecure_endpoint",
+        #description => "{field} must be https: {url}",
+        #detail => detail
+      }
     ]
-    ((tag =:= #http_error) and: [
-      (term isKindOf: Tuple) and: [(term size >= 2) and: [(term at: 2) isKindOf: Integer]]
-    ])
-      ifTrue: [
-        ^self fromHttpError: term detail: detail
-      ]
+    ((tag =:= #http_error)
+      and: [(term isKindOf: Tuple) and: [(term size >= 2) and: [(term at: 2) isKindOf: Integer]]]
+    )
+      ifTrue: [^self fromHttpError: term detail: detail]
     self new: #{#code => tag asString, #detail => detail}
 
   /// `{http_client, Reason}` from the HTTP adapter: the request never got
@@ -166,12 +166,10 @@ typed Value subclass: OAuthError
     text := self textOf: reason
     // A Symbol is one of the adapter's fixed reasons; text came from the
     // HTTP client and is redacted like a detail.
-    (text isNil or: [
-      (reason isKindOf: Symbol) not and: [self looksSecret: (Binary fromIolist: #(text))]
-    ])
-      ifTrue: [
-        text := "HTTP request failed"
-      ]
+    (text isNil
+      or: [(reason isKindOf: Symbol) not and: [self looksSecret: (Binary fromIolist: #(text))]]
+    )
+      ifTrue: [text := "HTTP request failed"]
     self new: #{#code => "transport", #description => text, #detail => detail}
 
   /// `{http_error, Status, Body}`: the provider's `error` member when the
@@ -185,13 +183,12 @@ typed Value subclass: OAuthError
       providerCode := self textAt: "error" in: body
       providerDescription := (self textAt: "error_description" in: body) ifNil: [""]
     ]
-    self
-      new: #{
-        #code => providerCode ifNil: ["http_error"],
-        #description => providerDescription,
-        #status => status,
-        #detail => detail
-      }
+    self new: #{
+      #code => providerCode ifNil: ["http_error"],
+      #description => providerDescription,
+      #status => status,
+      #detail => detail
+    }
 
   /// The member `key` of `map` as a String, whether the map's keys are
   /// Strings or raw binaries (`oidcc` answers raw binaries). Answers nil
@@ -250,9 +247,8 @@ typed Value subclass: OAuthError
       secret isEmpty not and: [
         encoded := secret urlEncoded
         (text includesSubstring: secret) or: [
-          (text includesSubstring: encoded) or: [
-            text includesSubstring: (encoded replaceAll: "%20" with: "+")
-          ]
+          (text includesSubstring: encoded)
+            or: [text includesSubstring: (encoded replaceAll: "%20" with: "+")]
         ]
       ]
     ]
@@ -272,9 +268,8 @@ typed Value subclass: OAuthError
   /// Tuples, lists and other map values are redacted recursively; anything
   /// else (atoms, numbers, pids) is kept.
   class redact: term :: Object -> Object =>
-    (term isKindOf: Binary) ifTrue: [
-      ^(self looksSecret: term) ifTrue: [self redacted] ifFalse: [term]
-    ]
+    (term isKindOf: Binary)
+      ifTrue: [^(self looksSecret: term) ifTrue: [self redacted] ifFalse: [term]]
     (term isKindOf: Tuple) ifTrue: [^self redactTuple: term]
     @expect type
     (term isKindOf: List) ifTrue: [^term collect: [:each | self redact: each]]
@@ -288,13 +283,11 @@ typed Value subclass: OAuthError
     tag := self textOf: (tuple at: 1)
     tag notNil ifTrue: [
       ((tuple at: 1) isKindOf: Symbol) ifTrue: [
-        (self secretRecordPrefixes anySatisfy: [:prefix | tag startsWith: prefix]) ifTrue: [
-          ^self redacted
-        ]
+        (self secretRecordPrefixes anySatisfy: [:prefix | tag startsWith: prefix])
+          ifTrue: [^self redacted]
       ]
-      ((tuple size =:= 2) and: [self secretKeys includes: tag]) ifTrue: [
-        ^{tuple at: 1, self redacted}
-      ]
+      ((tuple size =:= 2) and: [self secretKeys includes: tag])
+        ifTrue: [^{tuple at: 1, self redacted}]
     ]
     Tuple withAll: ((1 to: tuple size) collect: [:i | self redact: (tuple at: i)])
 
@@ -320,29 +313,17 @@ typed Value subclass: OAuthError
   /// Member names whose values are always secret.
   class secretKeys -> List(String) =>
     #(
-      "access_token",
-      "refresh_token",
-      "id_token",
-      "id_token_hint",
-      "logout_token",
-      "token",
-      "code",
-      "code_verifier",
-      "client_secret",
-      "client_assertion",
-      "assertion",
-      "device_code",
-      "password",
-      "nonce",
-      "k",
-      "d"
+      "access_token", "refresh_token", "id_token", "id_token_hint", "logout_token", "token", "code",
+      "code_verifier", "client_secret", "client_assertion", "assertion", "device_code", "password",
+      "nonce", "k", "d"
     )
 
   /// Member names that mark a map as ID-token or userinfo claims.
   class claimKeys -> List(String) => #("sub", "iss", "aud", "exp", "email")
 
   /// Record tags (atom prefixes) whose tuples always hold secrets.
-  class secretRecordPrefixes -> List(String) => #("oidcc_token", "oidcc_client_context", "jose_jw")
+  class secretRecordPrefixes -> List(String) =>
+    #("oidcc_token", "oidcc_client_context", "jose_jw")
 
   /// True when `bin` should not appear in a detail: invalid UTF-8; anything
   /// containing a JWT (`eyJ...` segment pair), an auth scheme (`Bearer `,

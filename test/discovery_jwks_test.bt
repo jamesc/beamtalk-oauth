@@ -139,6 +139,5 @@ TestCase subclass: DiscoveryJwksTest
     self assert: self jwksHits equals: 2
 
   testBadIntervalRaises =>
-    #(-1, "soon") do: [:value |
-      self should: [self discover: #{#minJwksReloadInterval => value}] raise: #signal
-    ]
+    #(-1, "soon")
+      do: [:value | self should: [self discover: #{#minJwksReloadInterval => value}] raise: #signal]
