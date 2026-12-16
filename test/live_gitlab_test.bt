@@ -51,7 +51,7 @@ TestCase subclass: LiveGitlabTest
     (store create: sess boundTo: rx binding) unwrap
     rx := rx expectState: sess state
     url := (OAuthFlows authorizeUrl: server client: reg scopes: #("openid") session: sess) unwrap
-    self show: url
+    self openInBrowser: url
     query := (rx awaitCallback: timeout) unwrap
     cb := (OAuthFlows handleCallback: query store: store boundTo: rx binding) unwrap
     toks := (OAuthFlows exchangeCode: server client: reg callback: cb store: store) unwrap
@@ -72,7 +72,7 @@ TestCase subclass: LiveGitlabTest
     self assert: revoked isOk
 
   // Hand `url` to the person: write it to a file and open the browser.
-  show: url :: String -> Nil =>
+  openInBrowser: url :: String -> Nil =>
     (File mkdirAll: "_build") unwrap
     (File writeAll: self urlFile contents: url) unwrap
     fallback := System osPlatform =:= "darwin" ifTrue: ["open"] ifFalse: ["xdg-open"]
