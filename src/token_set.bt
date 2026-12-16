@@ -113,9 +113,7 @@ typed Value subclass: TokenSet
 
   /// `TokenSet(tokenType: bearer, accessToken: [redacted], ...)`.
   printString -> String =>
-    "TokenSet(tokenType: {self.tokenType}, accessToken: {self
-      redact: self.accessToken}, expiresIn: {self.expiresIn}, obtainedAt: {self.obtainedAt}, refreshToken: {self
-      redact: self.refreshToken}, scope: {self.scope}, idToken: {self redact: self.idToken})"
+    "TokenSet(tokenType: {self.tokenType}, accessToken: {self redact: self.accessToken}, expiresIn: {self.expiresIn}, obtainedAt: {self.obtainedAt}, refreshToken: {self redact: self.refreshToken}, scope: {self.scope}, idToken: {self redact: self.idToken})"
 
   /// `"[redacted]"` for a present token, nil for an absent one.
   redact: token :: String | Nil -> String | Nil => TokenSet redactToken: token
