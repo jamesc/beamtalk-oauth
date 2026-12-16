@@ -33,67 +33,42 @@ TestCase subclass: LiveGitlabTest
     server := (OAuthServer fromPreset: ProviderPresets gitlab) unwrap
     rx := LoopbackReceiver start unwrap
     store := SessionStore spawn
-    [
-      self
-        login: server
-        client: clientId
-        receiver: rx
-        store: store
-        timeout: timeout
+    [self login: server client: clientId receiver: rx store: store timeout: timeout] ensure: [
+      rx stop
+      store stop
+      File delete: self urlFile
     ]
-      ensure: [
-        rx stop
-        store stop
-        File delete: self urlFile
-      ]
 
   // Where the authorize URL is written for the person to open.
   urlFile -> String => "_build/live_gitlab_authorize_url.txt"
 
-  login: server :: OAuthServer client: clientId :: String receiver: rx :: LoopbackReceiver store: store :: SessionStore timeout: timeout :: Integer =>
+  login: server :: OAuthServer
+    client: clientId :: String
+    receiver: rx :: LoopbackReceiver
+    store: store :: SessionStore
+    timeout: timeout :: Integer =>
     reg := (ClientRegistration forClient: clientId redirect: rx redirectUri) unwrap
     sess := OAuthSession newSessionFor: server client: reg
     (store create: sess boundTo: rx binding) unwrap
     rx := rx expectState: sess state
-    url := (OAuthFlows
-      authorizeUrl: server
-      client: reg
-      scopes: #("openid")
-      session: sess) unwrap
+    url := (OAuthFlows authorizeUrl: server client: reg scopes: #("openid") session: sess) unwrap
     self show: url
     query := (rx awaitCallback: timeout) unwrap
-    cb := (OAuthFlows
-      handleCallback: query
-      store: store
-      boundTo: rx binding) unwrap
-    toks := (OAuthFlows
-      exchangeCode: server
-      client: reg
-      callback: cb
-      store: store) unwrap
+    cb := (OAuthFlows handleCallback: query store: store boundTo: rx binding) unwrap
+    toks := (OAuthFlows exchangeCode: server client: reg callback: cb store: store) unwrap
     // From here on the tokens are live: revoke the latest set whatever
     // happens (GitLab refresh tokens do not expire).
-    outcome := Result
-      tryDo: [
-        self deny: toks subject isNil
-        self assert: (toks idTokenClaims at: "iss") equals: "https://gitlab.com"
-        info := (OAuthFlows
-          userInfo: server
-          client: reg
-          tokenSet: toks) unwrap
-        self assert: (info at: "sub") equals: toks subject
-        fresh := (OAuthFlows
-          refresh: server
-          client: reg
-          tokenSet: toks) unwrap
-        self assert: fresh subject equals: toks subject
-        fresh
-      ]
+    outcome := Result tryDo: [
+      self deny: toks subject isNil
+      self assert: (toks idTokenClaims at: "iss") equals: "https://gitlab.com"
+      info := (OAuthFlows userInfo: server client: reg tokenSet: toks) unwrap
+      self assert: (info at: "sub") equals: toks subject
+      fresh := (OAuthFlows refresh: server client: reg tokenSet: toks) unwrap
+      self assert: fresh subject equals: toks subject
+      fresh
+    ]
     latest := outcome ifOk: [:fresh | fresh] ifError: [:e | toks]
-    revoked := OAuthFlows
-      revoke: server
-      client: reg
-      token: latest
+    revoked := OAuthFlows revoke: server client: reg token: latest
     outcome unwrap
     self assert: revoked isOk
 
@@ -101,9 +76,7 @@ TestCase subclass: LiveGitlabTest
   show: url :: String -> Nil =>
     (File mkdirAll: "_build") unwrap
     (File writeAll: self urlFile contents: url) unwrap
-    fallback := System osPlatform =:= "darwin" ifTrue: [
-      "open"
-    ] ifFalse: ["xdg-open"]
+    fallback := System osPlatform =:= "darwin" ifTrue: ["open"] ifFalse: ["xdg-open"]
     browser := System getEnv: "OAUTH_LIVE_BROWSER" default: fallback
     // The URL is an argument, never shell text. The launcher exits on its
     // own; closing it early would kill it before it reaches the browser.

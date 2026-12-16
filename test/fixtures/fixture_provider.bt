@@ -101,13 +101,8 @@ Actor subclass: FixtureProvider
   /// `#allowUnsafeHttp` work (the fixture is plain HTTP).
   class start -> FixtureProvider =>
     Erlang oauth_oidcc ensure_started
-    Erlang application
-      set_env: #beamtalk_oauth
-      with: #allow_unsafe_http_for_tests
-      with: true
-    provider := self spawnWith: #{
-      #key => (Erlang jose_jwk generate_key: {#ec, #secp256r1})
-    }
+    Erlang application set_env: #beamtalk_oauth with: #allow_unsafe_http_for_tests with: true
+    provider := self spawnWith: #{#key => (Erlang jose_jwk generate_key: {#ec, #secp256r1})}
     provider attach: (HTTPServer start: 0 handler: provider)
     provider
 
@@ -196,13 +191,18 @@ Actor subclass: FixtureProvider
 
   /// Answer `status` with the raw `body` and `contentType` on `path`
   /// until `reset`.
-  respond: path :: String status: status :: Integer body: body :: String contentType: contentType :: String -> Nil =>
+  respond: path :: String
+    status: status :: Integer
+    body: body :: String
+    contentType: contentType :: String -> Nil =>
     self.responses := self.responses at: path put: {status, body, contentType, #()}
     nil
 
   /// Answer a 302 to `location` on `path` until `reset`.
   redirect: path :: String to: location :: String -> Nil =>
-    self.responses := self.responses at: path put: {302, "", "text/plain", #(#("location", location))}
+    self.responses := self.responses
+      at: path
+      put: {302, "", "text/plain", #(#("location", location))}
     nil
 
   /// Set the `/tokeninfo` answer for the active token `at-1`.
@@ -213,8 +213,7 @@ Actor subclass: FixtureProvider
   /// The last request to `path` (`/authorize`, `/revoke`, `/tokeninfo`
   /// or `/oauth/token/info`):
   /// `#{#method, #form, #query, #headers}`, or nil.
-  lastRequestTo: path :: String -> Dictionary | Nil =>
-    self.requests at: path ifAbsent: [nil]
+  lastRequestTo: path :: String -> Dictionary | Nil => self.requests at: path ifAbsent: [nil]
 
   /// Answer one request (the `HTTPHandler` protocol).
   handle: req :: HTTPRequest -> HTTPResponse =>
@@ -224,27 +223,24 @@ Actor subclass: FixtureProvider
     delay > 0 ifTrue: [Erlang timer sleep: delay]
     failure := self.failures at: path ifAbsent: [nil]
     left := self.failCounts at: path ifAbsent: [0]
-    left > 0
-      ifTrue: [
-        self.failCounts := self.failCounts at: path put: left - 1
-        failure := {503, #{"error" => "temporarily_unavailable"}}
-      ]
+    left > 0 ifTrue: [
+      self.failCounts := self.failCounts at: path put: left - 1
+      failure := {503, #{"error" => "temporarily_unavailable"}}
+    ]
     path =:= "/token" ifTrue: [self.lastTokenRequest := self recordOf: req]
-    (#("/authorize", "/revoke", "/tokeninfo", "/oauth/token/info") includes: path)
-      ifTrue: [
-        record := ((self recordOf: req) at: #method put: req method) at: #query put: req queryParams
-        self.requests := self.requests at: path put: record
-      ]
+    (#("/authorize", "/revoke", "/tokeninfo", "/oauth/token/info") includes: path) ifTrue: [
+      record := ((self recordOf: req) at: #method put: req method) at: #query put: req queryParams
+      self.requests := self.requests at: path put: record
+    ]
     raw := self.responses at: path ifAbsent: [nil]
-    raw notNil
-      ifTrue: [
-        ^HTTPResponse
-          new: #{
-            #status => (raw at: 1),
-            #headers => #(#("content-type", raw at: 3)) ++ (raw at: 4),
-            #body => (raw at: 2)
-          }
-      ]
+    raw notNil ifTrue: [
+      ^HTTPResponse
+        new: #{
+          #status => (raw at: 1),
+          #headers => #(#("content-type", raw at: 3)) ++ (raw at: 4),
+          #body => (raw at: 2)
+        }
+    ]
     failure notNil ifTrue: [^self json: (failure at: 2) status: (failure at: 1)]
     path match: [
       "/.well-known/openid-configuration" -> self json: self discoveryDocument status: 200;
@@ -266,44 +262,31 @@ Actor subclass: FixtureProvider
     q := req queryParams
     redirect := q at: "redirect_uri" ifAbsent: [""]
     state := q at: "state" ifAbsent: [""]
-    ok := redirect isEmpty not
-      and: [
-        state isEmpty not
-          and: [
-            (q at: "response_type" ifAbsent: [
-              ""
-            ]) =:= "code" and: [
-              (q at: "code_challenge_method" ifAbsent: [""]) =:= "S256"
-            ]
-          ]
+    ok := redirect isEmpty not and: [
+      state isEmpty not and: [
+        (q at: "response_type" ifAbsent: [""]) =:= "code" and: [
+          (q at: "code_challenge_method" ifAbsent: [""]) =:= "S256"
+        ]
       ]
+    ]
     ok ifFalse: [^self json: #{"error" => "invalid_request"} status: 400]
     nonce := q at: "nonce" ifAbsent: [nil]
     nonce isNil ifFalse: [self.claims := self.claims at: "nonce" put: nonce]
     query := "code=code-1&state={state urlEncoded}&iss={self.issuer urlEncoded}"
     sep := (redirect includesSubstring: "?") ifTrue: ["&"] ifFalse: ["?"]
     HTTPResponse
-      new: #{
-        #status => 302,
-        #headers => #(#("location", "{redirect}{sep}{query}")),
-        #body => ""
-      }
+      new: #{#status => 302, #headers => #(#("location", "{redirect}{sep}{query}")), #body => ""}
 
   /// The token answer: `tokenResponse`, or a 400 `invalid_grant`, as a
   /// real provider answers a code it never issued, for an
   /// `authorization_code` grant whose `code` is not `code-1`.
   tokenFor: req :: HTTPRequest -> HTTPResponse =>
     form := (self recordOf: req) at: #form
-    ((form at: "grant_type" ifAbsent: [
-      ""
-    ]) =:= "authorization_code" and: [
+    ((form at: "grant_type" ifAbsent: [""]) =:= "authorization_code" and: [
       (form at: "code" ifAbsent: [""]) =/= "code-1"
     ])
       ifTrue: [
-        ^self json: #{
-          "error" => "invalid_grant",
-          "error_description" => "unknown code"
-        } status: 400
+        ^self json: #{"error" => "invalid_grant", "error_description" => "unknown code"} status: 400
       ]
     self json: self tokenResponse status: 200
 
@@ -357,10 +340,7 @@ Actor subclass: FixtureProvider
     fields := #{"alg" => "ES256", "typ" => "JWT"}
     self.keyId isNil ifFalse: [fields := fields at: "kid" put: self.keyId]
     header := Json generate: fields
-    signed := Erlang jose_jwt
-      sign: self.key
-      with: header
-      with: (Json generate: self idTokenClaims)
+    signed := Erlang jose_jwt sign: self.key with: header with: (Json generate: self idTokenClaims)
     {_, compact} := Erlang jose_jws compact: signed
     compact asStringUnchecked
 
@@ -375,9 +355,7 @@ Actor subclass: FixtureProvider
   /// Userinfo for a request with a bearer token; 401 without one.
   userinfoFor: req :: HTTPRequest -> HTTPResponse =>
     auth := (self headersOf: req) at: "authorization" ifAbsent: [""]
-    (auth startsWith: "Bearer ") ifFalse: [
-      ^self json: #{"error" => "invalid_token"} status: 401
-    ]
+    (auth startsWith: "Bearer ") ifFalse: [^self json: #{"error" => "invalid_token"} status: 401]
     claims := self idTokenClaims
     self
       json: #{
@@ -391,33 +369,27 @@ Actor subclass: FixtureProvider
   /// bearer header or an `access_token` parameter; 401 otherwise.
   tokenInfoFor: req :: HTTPRequest -> HTTPResponse =>
     auth := (self headersOf: req) at: "authorization" ifAbsent: [""]
-    token := (auth startsWith: "Bearer ") ifTrue: [
-      auth drop: 7
-    ] ifFalse: [
-      ((self recordOf: req) at: #form) at: "access_token" ifAbsent: [""]
-    ]
-    token =:= "at-1" ifFalse: [
-      ^self json: #{"error" => "invalid_token"} status: 401
-    ]
+    token := (auth startsWith: "Bearer ")
+      ifTrue: [auth drop: 7]
+      ifFalse: [((self recordOf: req) at: #form) at: "access_token" ifAbsent: [""]]
+    token =:= "at-1" ifFalse: [^self json: #{"error" => "invalid_token"} status: 401]
     self json: self.tokenInfo status: 200
 
   /// The form body and headers of `req`, for `lastTokenRequest`.
   recordOf: req :: HTTPRequest -> Dictionary =>
     form := #{}
     pairs := Erlang uri_string dissect_query: req body asStringUnchecked
-    pairs
-      do: [:pair |
-        form := form at: (pair at: 1) asStringUnchecked put: (pair at: 2) asStringUnchecked
-      ]
+    pairs do: [:pair |
+      form := form at: (pair at: 1) asStringUnchecked put: (pair at: 2) asStringUnchecked
+    ]
     #{#form => form, #headers => (self headersOf: req)}
 
   /// Request headers as a Dictionary, names lowercased.
   headersOf: req :: HTTPRequest -> Dictionary =>
     out := #{}
-    req headers
-      do: [:pair |
-        out := out at: (pair at: 1) asStringUnchecked lowercase put: (pair at: 2) asStringUnchecked
-      ]
+    req headers do: [:pair |
+      out := out at: (pair at: 1) asStringUnchecked lowercase put: (pair at: 2) asStringUnchecked
+    ]
     out
 
   /// `body` as a JSON response with `status`.

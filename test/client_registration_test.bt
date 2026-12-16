@@ -4,9 +4,7 @@
 TestCase subclass: ClientRegistrationTest
 
   codeFor: uri =>
-    (ClientRegistration forClient: "app" redirect: uri) ifOk: [:reg |
-      "ok"
-    ] ifError: [:e | e code]
+    (ClientRegistration forClient: "app" redirect: uri) ifOk: [:reg | "ok"] ifError: [:e | e code]
 
   testPublicClientHasNoSecret =>
     reg := (ClientRegistration forClient: "app" redirect: "https://app.example.com/cb") unwrap
@@ -52,10 +50,7 @@ TestCase subclass: ClientRegistrationTest
     self assert: result error code equals: "config"
 
   testSecretVariantValidatesRedirect =>
-    result := ClientRegistration
-      forClient: "app"
-      secret: "s"
-      redirect: "http://localhost/cb"
+    result := ClientRegistration forClient: "app" secret: "s" redirect: "http://localhost/cb"
     self assert: result error code equals: "insecure_endpoint"
 
   testPrintStringRedactsSecret =>
@@ -78,8 +73,7 @@ TestCase subclass: ClientRegistrationTest
     self assert: (self codeFor: "https://localhost/cb") equals: "insecure_endpoint"
     self assert: (self codeFor: "http://app.localhost:8080/cb") equals: "insecure_endpoint"
 
-  testUserinfoRejected =>
-    self assert: (self codeFor: "http://x@127.0.0.1/cb") equals: "config"
+  testUserinfoRejected => self assert: (self codeFor: "http://x@127.0.0.1/cb") equals: "config"
 
   testUppercaseLoopbackSchemeAccepted =>
     self assert: (self codeFor: "HTTP://127.0.0.1:9000/cb") equals: "ok"
@@ -94,4 +88,6 @@ TestCase subclass: ClientRegistrationTest
   testCheckRedirectForUnvalidatedCopies =>
     reg := (ClientRegistration forClient: "app" redirect: "https://app.example.com/cb") unwrap
     tampered := reg withRedirectUri: "http://evil.example.com/cb"
-    self assert: (ClientRegistration checkRedirect: tampered redirectUri) code equals: "insecure_endpoint"
+    self
+      assert: (ClientRegistration checkRedirect: tampered redirectUri) code
+      equals: "insecure_endpoint"

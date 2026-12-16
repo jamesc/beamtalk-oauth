@@ -36,8 +36,7 @@ TestCase subclass: E2eNativeLoginTest
   // advertises only client_secret_basic/post, so the exchange works only
   // if the gitlab preset's document override (adding `none`) reaches
   // oidcc.
-  preset -> Dictionary =>
-    #{#documentOverrides => (ProviderPresets gitlab at: #documentOverrides)}
+  preset -> Dictionary => #{#documentOverrides => (ProviderPresets gitlab at: #documentOverrides)}
 
   // Step 1, one-shot: discover the provider.
   discovered -> OAuthServer =>
@@ -48,19 +47,13 @@ TestCase subclass: E2eNativeLoginTest
 
   // Step 1, long-running: a ProviderWorker (the caller stops it).
   startWorker -> ProviderWorker =>
-    (ProviderWorker
-      issuer: self.provider issuer
-      preset: self preset
-      options: self unsafe) unwrap
+    (ProviderWorker issuer: self.provider issuer preset: self preset options: self unsafe) unwrap
 
   // The value of header `name` in `resp`, or "" when it has none.
   header: name :: String in: resp :: HTTPResponse -> String =>
-    resp headers
-      do: [:pair |
-        (pair at: 1) asStringUnchecked lowercase =:= name ifTrue: [
-          ^(pair at: 2) asStringUnchecked
-        ]
-      ]
+    resp headers do: [:pair |
+      (pair at: 1) asStringUnchecked lowercase =:= name ifTrue: [^(pair at: 2) asStringUnchecked]
+    ]
     ""
 
   // Step 6, the browser hop: GET the authorize URL, follow its 302 to the
@@ -84,7 +77,9 @@ TestCase subclass: E2eNativeLoginTest
   // Steps 3-7 up to the raw callback query: registration, session,
   // authorize URL, browser hop, await. Answers `{reg, sess, query}`.
   signIn: server :: OAuthServer -> Tuple =>
-    reg := (ClientRegistration forClient: FixtureProvider clientId redirect: self.rx redirectUri) unwrap
+    reg := (ClientRegistration
+      forClient: FixtureProvider clientId
+      redirect: self.rx redirectUri) unwrap
     sess := OAuthSession newSessionFor: server client: reg
     (self.store create: sess boundTo: self.rx binding) unwrap
     self.rx expectState: sess state
@@ -104,16 +99,9 @@ TestCase subclass: E2eNativeLoginTest
     self assert: (query at: "state") equals: sess state
     self assert: (query at: "iss") equals: server issuer
     // Step 7: the callback, then the code exchange.
-    cb := (OAuthFlows
-      handleCallback: query
-      store: self.store
-      boundTo: self.rx binding) unwrap
+    cb := (OAuthFlows handleCallback: query store: self.store boundTo: self.rx binding) unwrap
     self assert: cb session state equals: sess state
-    toks := (OAuthFlows
-      exchangeCode: server
-      client: reg
-      callback: cb
-      store: self.store) unwrap
+    toks := (OAuthFlows exchangeCode: server client: reg callback: cb store: self.store) unwrap
     // The ID token carried the session's nonce (the fixture echoed it from
     // the authorize request) and oidcc validated it.
     self assert: toks subject equals: "user-1"
@@ -125,7 +113,9 @@ TestCase subclass: E2eNativeLoginTest
     challenge := ((self.provider lastRequestTo: "/authorize") at: #query) at: "code_challenge"
     verifier := form at: "code_verifier"
     self assert: verifier equals: sess codeVerifier
-    self assert: ((Erlang crypto hash: #sha256 with: verifier) asBase64Url replaceAll: "=" with: "") equals: challenge
+    self
+      assert: ((Erlang crypto hash: #sha256 with: verifier) asBase64Url replaceAll: "=" with: "")
+      equals: challenge
     self assert: (form at: "grant_type") equals: "authorization_code"
     self assert: (form at: "code") equals: "code-1"
     self assert: (form at: "redirect_uri") equals: self.rx redirectUri
@@ -133,10 +123,7 @@ TestCase subclass: E2eNativeLoginTest
     self deny: (form includesKey: "client_secret")
     self deny: ((self.provider lastTokenRequest at: #headers) includesKey: "authorization")
     // Step 8: userinfo, token info, refresh (merged), revoke.
-    info := (OAuthFlows
-      userInfo: server
-      client: reg
-      tokenSet: toks) unwrap
+    info := (OAuthFlows userInfo: server client: reg tokenSet: toks) unwrap
     self assert: (info at: "sub") equals: toks subject
     infoServer := server withTokenInfoEndpoint: "{server issuer}/tokeninfo"
     self.provider
@@ -146,54 +133,31 @@ TestCase subclass: E2eNativeLoginTest
         "scope" => "openid profile",
         "expires_in" => 3000
       }
-    tokenInfo := (OAuthFlows
-      tokenInfo: infoServer
-      client: reg
-      token: toks) unwrap
+    tokenInfo := (OAuthFlows tokenInfo: infoServer client: reg token: toks) unwrap
     self assert: (tokenInfo at: #active)
     self assert: (tokenInfo at: #subject) equals: toks subject
-    self.provider tokenFields: #{
-      "access_token" => "at-2",
-      "refresh_token" => nil
-    }
-    fresh := (OAuthFlows
-      refresh: server
-      client: reg
-      tokenSet: toks) unwrap
+    self.provider tokenFields: #{"access_token" => "at-2", "refresh_token" => nil}
+    fresh := (OAuthFlows refresh: server client: reg tokenSet: toks) unwrap
     self assert: fresh accessToken equals: "at-2"
     self assert: fresh refreshToken equals: "rt-1"
     self assert: fresh subject equals: toks subject
-    self assert: ((self.provider lastTokenRequest at: #form) at: "grant_type") equals: "refresh_token"
     self
-      assert: (OAuthFlows
-        revoke: server
-        client: reg
-        token: fresh) isOk
+      assert: ((self.provider lastTokenRequest at: #form) at: "grant_type")
+      equals: "refresh_token"
+    self assert: (OAuthFlows revoke: server client: reg token: fresh) isOk
     revoked := (self.provider lastRequestTo: "/revoke") at: #form
     self assert: (revoked at: "token") equals: "rt-1"
     self assert: (revoked at: "token_type_hint") equals: "refresh_token"
     self assert: (revoked at: "client_id") equals: FixtureProvider clientId
     // The access token too, with an explicit hint.
-    self
-      assert: (OAuthFlows
-        revoke: server
-        client: reg
-        token: fresh
-        hint: #access_token) isOk
+    self assert: (OAuthFlows revoke: server client: reg token: fresh hint: #access_token) isOk
     revoked := (self.provider lastRequestTo: "/revoke") at: #form
     self assert: (revoked at: "token") equals: "at-2"
     self assert: (revoked at: "token_type_hint") equals: "access_token"
     // The callback is spent: neither it nor its query can be used again.
-    again := OAuthFlows
-      exchangeCode: server
-      client: reg
-      callback: cb
-      store: self.store
+    again := OAuthFlows exchangeCode: server client: reg callback: cb store: self.store
     self assert: again error code equals: "reused_state"
-    replay := OAuthFlows
-      handleCallback: query
-      store: self.store
-      boundTo: self.rx binding
+    replay := OAuthFlows handleCallback: query store: self.store boundTo: self.rx binding
     self assert: replay error code equals: "reused_state"
     self deny: self.rx isListening
 
@@ -209,47 +173,26 @@ TestCase subclass: E2eNativeLoginTest
   // ===== Replays (login CSRF) =====
   testCallbackWithOtherBindingFails =>
     {_, _, query} := self signIn: self discovered
-    got := OAuthFlows
-      handleCallback: query
-      store: self.store
-      boundTo: Secrets generate
+    got := OAuthFlows handleCallback: query store: self.store boundTo: Secrets generate
     self assert: got error code equals: "session_mismatch"
     // The probe burned the session: the right binding cannot use it now.
-    retry := OAuthFlows
-      handleCallback: query
-      store: self.store
-      boundTo: self.rx binding
+    retry := OAuthFlows handleCallback: query store: self.store boundTo: self.rx binding
     self assert: retry error code equals: "reused_state"
 
   testCallbackInOtherStoreFails =>
     {reg, _, query} := self signIn: self discovered
     other := SessionStore spawn
-    [
-      self
-        replay: query
-        into: other
-        client: reg
-    ] ensure: [other stop]
+    [self replay: query into: other client: reg] ensure: [other stop]
 
   // `query` replayed into `other`, a second store, then the real login
   // carried on with the ticket redeemed against `other`.
   replay: query :: Dictionary into: other :: SessionStore client: reg :: ClientRegistration =>
-    got := OAuthFlows
-      handleCallback: query
-      store: other
-      boundTo: self.rx binding
+    got := OAuthFlows handleCallback: query store: other boundTo: self.rx binding
     self assert: got error code equals: "reused_state"
     // The real store still holds the session, so the real login goes on.
-    cb := (OAuthFlows
-      handleCallback: query
-      store: self.store
-      boundTo: self.rx binding) unwrap
+    cb := (OAuthFlows handleCallback: query store: self.store boundTo: self.rx binding) unwrap
     // A ticket redeemed against another store fails too.
-    elsewhere := OAuthFlows
-      exchangeCode: self discovered
-      client: reg
-      callback: cb
-      store: other
+    elsewhere := OAuthFlows exchangeCode: self discovered client: reg callback: cb store: other
     self assert: elsewhere error code equals: "reused_state"
 
   // ===== Re-arming after a forged callback (BT-4572) =====
@@ -258,7 +201,9 @@ TestCase subclass: E2eNativeLoginTest
   // the redirect: answers `{reg, sess, location}`, where `location` is the
   // real callback URL the provider sent the browser to.
   authorizeOnly: server :: OAuthServer -> Tuple =>
-    reg := (ClientRegistration forClient: FixtureProvider clientId redirect: self.rx redirectUri) unwrap
+    reg := (ClientRegistration
+      forClient: FixtureProvider clientId
+      redirect: self.rx redirectUri) unwrap
     sess := OAuthSession newSessionFor: server client: reg
     (self.store create: sess boundTo: self.rx binding) unwrap
     self.rx expectState: sess state
@@ -279,16 +224,17 @@ TestCase subclass: E2eNativeLoginTest
   // 20 ms apart: a stand-in for a callback that lands after a re-arm.
   // Answers how many were recorded (0 or 1).
   deliver: url :: String tries: tries :: Integer -> Integer =>
-    tries
-      timesRepeat: [
-        got := HTTPClient get: url
-        (got isOk and: [got value status =:= 200]) ifTrue: [^1]
-        Timer sleep: 20
-      ]
+    tries timesRepeat: [
+      got := HTTPClient get: url
+      (got isOk and: [got value status =:= 200]) ifTrue: [^1]
+      Timer sleep: 20
+    ]
     0
 
   // The completion helper against `server`, default cap.
-  complete: server :: OAuthServer client: reg :: ClientRegistration timeout: ms :: Integer -> Result =>
+  complete: server :: OAuthServer
+    client: reg :: ClientRegistration
+    timeout: ms :: Integer -> Result =>
     OAuthFlows
       completeLoopbackLogin: self.rx
       server: server
@@ -297,7 +243,10 @@ TestCase subclass: E2eNativeLoginTest
       timeout: ms
 
   // The completion helper against `server`, with `maxRearms` re-arms.
-  complete: server :: OAuthServer client: reg :: ClientRegistration timeout: ms :: Integer maxRearms: n :: Integer -> Result =>
+  complete: server :: OAuthServer
+    client: reg :: ClientRegistration
+    timeout: ms :: Integer
+    maxRearms: n :: Integer -> Result =>
     OAuthFlows
       completeLoopbackLogin: self.rx
       server: server
@@ -317,10 +266,7 @@ TestCase subclass: E2eNativeLoginTest
       this deliver: junk tries: 1
       this deliver: location tries: 200
     ] fork
-    toks := (self
-      complete: server
-      client: reg
-      timeout: 10000) unwrap
+    toks := (self complete: server client: reg timeout: 10000) unwrap
     self assert: toks subject equals: "user-1"
     self assert: (self.provider hits: "/token") equals: 2
     // The same session came back: same verifier, same nonce.
@@ -339,10 +285,7 @@ TestCase subclass: E2eNativeLoginTest
     // One forged callback, then one per re-arm, and one more that must
     // never be recorded.
     [5 timesRepeat: [this deliver: junk tries: 100]] fork
-    got := self
-      complete: server
-      client: reg
-      timeout: 10000
+    got := self complete: server client: reg timeout: 10000
     self assert: got error code equals: "invalid_grant"
     self assert: (self.provider hits: "/token") equals: OAuthFlows defaultMaxRearms + 1
     self deny: self.rx isListening
@@ -368,10 +311,7 @@ TestCase subclass: E2eNativeLoginTest
     server := self discovered
     {reg, sess, _} := self authorizeOnly: server
     HTTPClient get: "{self.rx redirectUri}?error=access_denied&state={sess state urlEncoded}"
-    got := self
-      complete: server
-      client: reg
-      timeout: 5000
+    got := self complete: server client: reg timeout: 5000
     self assert: got error code equals: "access_denied"
     self assert: (self.provider hits: "/token") equals: 0
     self assert: self.store size equals: 0
@@ -380,15 +320,9 @@ TestCase subclass: E2eNativeLoginTest
   testOtherExchangeErrorsAreNotRetried =>
     server := self discovered
     {reg, _, location} := self authorizeOnly: server
-    self.provider
-      fail: "/token"
-      status: 400
-      body: #{"error" => "invalid_client"}
+    self.provider fail: "/token" status: 400 body: #{"error" => "invalid_client"}
     HTTPClient get: location
-    got := self
-      complete: server
-      client: reg
-      timeout: 5000
+    got := self complete: server client: reg timeout: 5000
     self assert: got error code equals: "invalid_client"
     self assert: (self.provider hits: "/token") equals: 1
     self deny: self.rx isListening
@@ -399,10 +333,7 @@ TestCase subclass: E2eNativeLoginTest
     // A forged callback re-arms, then nothing else comes.
     HTTPClient get: (self junkFor: sess)
     started := Erlang erlang monotonic_time: #millisecond
-    got := self
-      complete: server
-      client: reg
-      timeout: 500
+    got := self complete: server client: reg timeout: 500
     elapsed := (Erlang erlang monotonic_time: #millisecond) - started
     // The refused code says more than a timeout.
     self assert: got error code equals: "invalid_grant"
@@ -414,10 +345,7 @@ TestCase subclass: E2eNativeLoginTest
   testTimeoutWithoutACallbackAnswersCallbackTimeout =>
     server := self discovered
     {reg, _, _} := self authorizeOnly: server
-    got := self
-      complete: server
-      client: reg
-      timeout: 100
+    got := self complete: server client: reg timeout: 100
     self assert: got error code equals: "callback_timeout"
     self deny: self.rx isListening
 
@@ -431,10 +359,7 @@ TestCase subclass: E2eNativeLoginTest
       this deliver: forged tries: 1
       this deliver: location tries: 200
     ] fork
-    toks := (self
-      complete: server
-      client: reg
-      timeout: 10000) unwrap
+    toks := (self complete: server client: reg timeout: 10000) unwrap
     self assert: toks subject equals: "user-1"
     // Filtered, so never exchanged: no re-arm was used.
     self assert: (self.provider hits: "/token") equals: 1
@@ -449,11 +374,7 @@ TestCase subclass: E2eNativeLoginTest
     self assert: forged status equals: 200
     this := self
     [this deliver: location tries: 200] fork
-    toks := (self
-      complete: server
-      client: reg
-      timeout: 10000
-      maxRearms: 0) unwrap
+    toks := (self complete: server client: reg timeout: 10000 maxRearms: 0) unwrap
     self assert: toks subject equals: "user-1"
     self assert: (self.provider hits: "/token") equals: 1
 
@@ -464,11 +385,7 @@ TestCase subclass: E2eNativeLoginTest
     self assert: (HTTPClient get: stateOnly) unwrap status equals: 404
     this := self
     [this deliver: location tries: 200] fork
-    toks := (self
-      complete: server
-      client: reg
-      timeout: 10000
-      maxRearms: 0) unwrap
+    toks := (self complete: server client: reg timeout: 10000 maxRearms: 0) unwrap
     self assert: toks subject equals: "user-1"
     self assert: (self.provider hits: "/token") equals: 1
 
@@ -476,9 +393,7 @@ TestCase subclass: E2eNativeLoginTest
     // A provider that advertises RFC 9207 always sends iss, and the
     // exchange would refuse a callback without one after the session is
     // consumed: the receiver refuses it up front instead.
-    self.provider discoveryOverrides: #{
-      "authorization_response_iss_parameter_supported" => true
-    }
+    self.provider discoveryOverrides: #{"authorization_response_iss_parameter_supported" => true}
     server := self discovered
     {reg, sess, location} := self authorizeOnly: server
     this := self
@@ -486,11 +401,7 @@ TestCase subclass: E2eNativeLoginTest
       this deliver: (this junkFor: sess) tries: 1
       this deliver: location tries: 200
     ] fork
-    toks := (self
-      complete: server
-      client: reg
-      timeout: 10000
-      maxRearms: 0) unwrap
+    toks := (self complete: server client: reg timeout: 10000 maxRearms: 0) unwrap
     self assert: toks subject equals: "user-1"
     self assert: (self.provider hits: "/token") equals: 1
 
@@ -498,10 +409,7 @@ TestCase subclass: E2eNativeLoginTest
     server := self discovered
     {reg, _, _} := self authorizeOnly: server
     self.rx expectIssuer: "https://other.example"
-    got := self
-      complete: server
-      client: reg
-      timeout: 1000
+    got := self complete: server client: reg timeout: 1000
     self assert: got error code equals: "config"
     self deny: self.rx isListening
     // Nothing was consumed: the session is still stored.
@@ -523,10 +431,5 @@ TestCase subclass: E2eNativeLoginTest
   testBadArgumentsAnswerConfig =>
     server := self discovered
     {reg, _, _} := self authorizeOnly: server
-    self
-      assert: (self
-        complete: server
-        client: reg
-        timeout: -1) error code
-      equals: "config"
+    self assert: (self complete: server client: reg timeout: -1) error code equals: "config"
     self deny: self.rx isListening

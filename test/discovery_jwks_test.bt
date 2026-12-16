@@ -24,10 +24,7 @@ TestCase subclass: DiscoveryJwksTest
   discover: opts :: Dictionary -> OAuthServer =>
     all := #{#allowUnsafeHttp => true}
     opts keysAndValuesDo: [:k :v | all := all at: k put: v]
-    (OAuthServer
-      fromDiscovery: self.provider issuer
-      preset: #{}
-      options: all) unwrap
+    (OAuthServer fromDiscovery: self.provider issuer preset: #{} options: all) unwrap
 
   retrieve: server :: OAuthServer -> Result => self retrieveWith: server context
 
@@ -142,9 +139,6 @@ TestCase subclass: DiscoveryJwksTest
     self assert: self jwksHits equals: 2
 
   testBadIntervalRaises =>
-    #(-1, "soon")
-      do: [:value |
-        self should: [
-          self discover: #{#minJwksReloadInterval => value}
-        ] raise: #signal
-      ]
+    #(-1, "soon") do: [:value |
+      self should: [self discover: #{#minJwksReloadInterval => value}] raise: #signal
+    ]

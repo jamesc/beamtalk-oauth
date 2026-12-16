@@ -48,19 +48,13 @@ typed Value subclass: TokenSet
   /// without one. `idTokenClaims` is deliberately unmapped (omitted).
   class jsonMapping -> JsonMapping =>
     JsonMapping new
-      |> mapField: #accessToken
-         to: "accessToken"
-         using: [:t :: Dynamic | TokenSet redactToken: t]
+      |> mapField: #accessToken to: "accessToken" using: [:t :: Dynamic | TokenSet redactToken: t]
       |> mapField: #tokenType
       |> mapField: #expiresIn
       |> mapField: #obtainedAt
-      |> mapField: #refreshToken
-         to: "refreshToken"
-         using: [:t :: Dynamic | TokenSet redactToken: t]
+      |> mapField: #refreshToken to: "refreshToken" using: [:t :: Dynamic | TokenSet redactToken: t]
       |> mapField: #scope
-      |> mapField: #idToken
-         to: "idToken"
-         using: [:t :: Dynamic | TokenSet redactToken: t]
+      |> mapField: #idToken to: "idToken" using: [:t :: Dynamic | TokenSet redactToken: t]
 
   /// `"[redacted]"` for a present token, nil for an absent one.
   class redactToken: token :: String | Nil -> String | Nil =>
@@ -68,9 +62,7 @@ typed Value subclass: TokenSet
 
   /// Unix seconds at which the access token expires, or nil if unknown.
   expiresAt -> Integer | Nil =>
-    self.expiresIn isNil ifTrue: [
-      nil
-    ] ifFalse: [self.obtainedAt + self.expiresIn]
+    self.expiresIn isNil ifTrue: [nil] ifFalse: [self.obtainedAt + self.expiresIn]
 
   /// True when the access token has expired at `now` (Unix seconds).
   /// Always false when the lifetime is unknown.
@@ -112,14 +104,11 @@ typed Value subclass: TokenSet
   /// omitted scope means the scope is unchanged (RFC 6749 §5.1).
   mergedWith: response :: TokenSet -> TokenSet =>
     merged := response
-    response refreshToken isNil ifTrue: [
-      merged := merged withRefreshToken: self.refreshToken
-    ]
+    response refreshToken isNil ifTrue: [merged := merged withRefreshToken: self.refreshToken]
     response scope isNil ifTrue: [merged := merged withScope: self.scope]
-    (response idTokenClaims isNil and: [response idToken isNil])
-      ifTrue: [
-        merged := (merged withIdTokenClaims: self.idTokenClaims) withIdToken: self.idToken
-      ]
+    (response idTokenClaims isNil and: [response idToken isNil]) ifTrue: [
+      merged := (merged withIdTokenClaims: self.idTokenClaims) withIdToken: self.idToken
+    ]
     merged
 
   /// `TokenSet(tokenType: bearer, accessToken: [redacted], ...)`.

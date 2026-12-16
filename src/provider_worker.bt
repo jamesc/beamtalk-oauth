@@ -92,10 +92,7 @@ Actor subclass: ProviderWorker native: oauth_provider_worker
 
   /// Start a worker for `issuer`, with no preset.
   class issuer: issuer :: String -> Result(ProviderWorker, OAuthError) =>
-    self
-      issuer: issuer
-      preset: #{}
-      options: #{}
+    self issuer: issuer preset: #{} options: #{}
 
   /// Start a worker for the provider a preset names (`#issuer`), with its
   /// quirks.
@@ -103,13 +100,16 @@ Actor subclass: ProviderWorker native: oauth_provider_worker
     self preset: preset options: #{}
 
   /// As `preset:`, with options.
-  class preset: preset :: Dictionary options: opts :: Dictionary -> Result(ProviderWorker, OAuthError) =>
+  class preset: preset :: Dictionary
+    options: opts :: Dictionary -> Result(ProviderWorker, OAuthError) =>
     self startWith: #{#preset => preset, #options => opts}
 
   /// Start a worker for `issuer`, applying the preset's
   /// `#documentOverrides` and endpoints, with options (see the class
   /// comment).
-  class issuer: issuer :: String preset: preset :: Dictionary options: opts :: Dictionary -> Result(ProviderWorker, OAuthError) =>
+  class issuer: issuer :: String
+    preset: preset :: Dictionary
+    options: opts :: Dictionary -> Result(ProviderWorker, OAuthError) =>
     self startWith: #{#issuer => issuer, #preset => preset, #options => opts}
 
   /// Start a worker from a Dictionary: `#issuer` (or the preset's),
@@ -123,18 +123,16 @@ Actor subclass: ProviderWorker native: oauth_provider_worker
 
   /// As `startWith:`, raising on a bad config.
   class start: config :: Dictionary -> ProviderWorker =>
-    (self startWith: config) ifOk: [:worker |
-      worker
-    ] ifError: [:err | self signalStartError: err]
+    (self startWith: config) ifOk: [:worker | worker] ifError: [:err | self signalStartError: err]
 
   /// A `SupervisionSpec` that starts a worker from `config` (as
   /// `startWith:` takes it). Refine it with `withId:`, `withRestart:`, ...
   /// The config is checked here, so a bad one raises when the supervisor
   /// builds its child specs, before anything starts.
   class supervisionSpecFor: config :: Dictionary -> SupervisionSpec =>
-    (self spawnArgsFor: config) ifOk: [:full |
-      self supervisionSpec withArgs: full
-    ] ifError: [:err | self signalStartError: err]
+    (self spawnArgsFor: config)
+      ifOk: [:full | self supervisionSpec withArgs: full]
+      ifError: [:err | self signalStartError: err]
 
   /// Raise `err`, a bad start config, as an `Error`.
   class signalStartError: err :: OAuthError -> Nil =>

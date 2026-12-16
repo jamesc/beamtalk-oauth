@@ -60,7 +60,11 @@ Object subclass: ProviderPresets
         #expiresIn => "expires_in"
       },
       #documentOverrides => #{
-        "token_endpoint_auth_methods_supported" => #("none", "client_secret_basic", "client_secret_post")
+        "token_endpoint_auth_methods_supported" => #(
+          "none",
+          "client_secret_basic",
+          "client_secret_post"
+        )
       }
     }
 
@@ -76,10 +80,6 @@ Object subclass: ProviderPresets
       #revocationEndpoint => "https://oauth2.googleapis.com/revoke",
       #tokenInfoEndpoint => "https://oauth2.googleapis.com/tokeninfo",
       #tokenInfoAuth => #form,
-      #tokenInfoFields => #{
-        #subject => "sub",
-        #scopes => "scope",
-        #expiresIn => "expires_in"
-      },
+      #tokenInfoFields => #{#subject => "sub", #scopes => "scope", #expiresIn => "expires_in"},
       #documentOverrides => #{}
     }

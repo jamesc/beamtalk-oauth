@@ -33,30 +33,22 @@ Object subclass: NativeLogin
     server := (OAuthServer fromPreset: ProviderPresets gitlab) unwrap
     rx := LoopbackReceiver start unwrap
     store := SessionStore spawn
-    [
-      self
-        login: server
-        client: clientId
-        receiver: rx
-        store: store
+    [self login: server client: clientId receiver: rx store: store] ensure: [
+      rx stop
+      store stop
     ]
-      ensure: [
-        rx stop
-        store stop
-      ]
 
   /// The login itself, with the receiver and store `run` cleans up.
-  class login: server :: OAuthServer client: clientId :: String receiver: rx :: LoopbackReceiver store: store :: SessionStore -> String =>
+  class login: server :: OAuthServer
+    client: clientId :: String
+    receiver: rx :: LoopbackReceiver
+    store: store :: SessionStore -> String =>
     reg := (ClientRegistration forClient: clientId redirect: rx redirectUri) unwrap
     sess := OAuthSession newSessionFor: server client: reg
     (store create: sess boundTo: rx binding) unwrap
     // Before the URL is opened: the receiver only records this state.
     rx := rx expectState: sess state
-    url := (OAuthFlows
-      authorizeUrl: server
-      client: reg
-      scopes: #("openid")
-      session: sess) unwrap
+    url := (OAuthFlows authorizeUrl: server client: reg scopes: #("openid") session: sess) unwrap
     Transcript showCr: "Open this URL in your browser and sign in:"
     Transcript showCr: url
     // Waits for the redirect, handles it and exchanges the code; a
@@ -68,20 +60,13 @@ Object subclass: NativeLogin
       store: store
       timeout: 300000) unwrap
     // From here on the tokens are live: revoke them whatever happens.
-    outcome := Result
-      tryDo: [
-        // `toks subject` comes from an ID token oidcc has validated.
-        info := (OAuthFlows
-          userInfo: server
-          client: reg
-          tokenSet: toks) unwrap
-        name := info at: "nickname" ifAbsent: [info at: "name" ifAbsent: ["?"]]
-        Transcript showCr: "Signed in as {name} (GitLab user {toks subject})"
-        toks subject
-      ]
-    (OAuthFlows
-      revoke: server
-      client: reg
-      token: toks) unwrap
+    outcome := Result tryDo: [
+      // `toks subject` comes from an ID token oidcc has validated.
+      info := (OAuthFlows userInfo: server client: reg tokenSet: toks) unwrap
+      name := info at: "nickname" ifAbsent: [info at: "name" ifAbsent: ["?"]]
+      Transcript showCr: "Signed in as {name} (GitLab user {toks subject})"
+      toks subject
+    ]
+    (OAuthFlows revoke: server client: reg token: toks) unwrap
     Transcript showCr: "Tokens revoked."
     outcome unwrap

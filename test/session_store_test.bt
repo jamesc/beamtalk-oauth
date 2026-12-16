@@ -13,14 +13,11 @@ TestCase subclass: SessionStoreTest
     self
 
   /// A store whose clock reads the `clock` actor and whose TTL is 1000 ms.
-  storeWith: clock =>
-    SessionStore spawnWith: #{#ttl => 1000, #now => [clock time]}
+  storeWith: clock => SessionStore spawnWith: #{#ttl => 1000, #now => [clock time]}
 
   /// `storeWith:`, plus the spawn options in `options`.
   storeWith: clock options: options =>
-    SessionStore spawnWith: ((options at: #ttl put: 1000) at: #now put: [
-      clock time
-    ])
+    SessionStore spawnWith: ((options at: #ttl put: 1000) at: #now put: [clock time])
 
   /// A fresh session from the same setUp recipe, with another state.
   otherSession =>
@@ -29,8 +26,7 @@ TestCase subclass: SessionStoreTest
     OAuthSession newSessionFor: server client: reg
 
   /// `term` as `~p` prints it, flattened to a String.
-  render: term =>
-    Erlang unicode characters_to_binary: (Erlang io_lib format: "~p" with: #(term))
+  render: term => Erlang unicode characters_to_binary: (Erlang io_lib format: "~p" with: #(term))
 
   // === create:boundTo: ===
   testCreateStoresSession =>
@@ -74,23 +70,19 @@ TestCase subclass: SessionStoreTest
 
   testCreateWithoutStateRaises =>
     store := SessionStore spawn
-    self should: [
-      store create: (self.session withState: "") boundTo: self.binding
-    ] raise: #user_error
+    self
+      should: [store create: (self.session withState: "") boundTo: self.binding]
+      raise: #user_error
 
   testCreateWithStateAsBindingRaises =>
     store := SessionStore spawn
-    self should: [
-      store create: self.session boundTo: self.session state
-    ] raise: #user_error
+    self should: [store create: self.session boundTo: self.session state] raise: #user_error
     self assert: store size equals: 0
 
   testCreateDuplicateStateRaises =>
     store := SessionStore spawn
     store create: self.session boundTo: self.binding
-    self should: [
-      store create: self.session boundTo: Secrets generate
-    ] raise: #user_error
+    self should: [store create: self.session boundTo: Secrets generate] raise: #user_error
     // The original binding still holds.
     self assert: (store consume: self.session state boundTo: self.binding) isOk
 
@@ -99,31 +91,19 @@ TestCase subclass: SessionStoreTest
     self deny: (SessionStore canUnderstand: #consume:)
 
   testSpawnRejectsBadTtl =>
-    self should: [
-      SessionStore spawnWith: #{#ttl => 0}
-    ] raise: #instantiation_error
+    self should: [SessionStore spawnWith: #{#ttl => 0}] raise: #instantiation_error
     @expect type
-    self should: [
-      SessionStore spawnWith: #{#ttl => nil}
-    ] raise: #instantiation_error
+    self should: [SessionStore spawnWith: #{#ttl => nil}] raise: #instantiation_error
 
   testSpawnRejectsBadMaxSessions =>
-    self should: [
-      SessionStore spawnWith: #{#maxSessions => 0}
-    ] raise: #instantiation_error
+    self should: [SessionStore spawnWith: #{#maxSessions => 0}] raise: #instantiation_error
     @expect type
-    self should: [
-      SessionStore spawnWith: #{#maxSessions => "many"}
-    ] raise: #instantiation_error
+    self should: [SessionStore spawnWith: #{#maxSessions => "many"}] raise: #instantiation_error
 
   testSpawnRejectsBadSweepEvery =>
-    self should: [
-      SessionStore spawnWith: #{#sweepEvery => 0}
-    ] raise: #instantiation_error
+    self should: [SessionStore spawnWith: #{#sweepEvery => 0}] raise: #instantiation_error
     @expect type
-    self should: [
-      SessionStore spawnWith: #{#sweepEvery => nil}
-    ] raise: #instantiation_error
+    self should: [SessionStore spawnWith: #{#sweepEvery => nil}] raise: #instantiation_error
 
   testDefaultCapAndSweepInterval =>
     self assert: SessionStore defaultMaxSessions equals: 10000
@@ -134,9 +114,7 @@ TestCase subclass: SessionStoreTest
 
   testSpawnRejectsBadClock =>
     @expect type
-    self should: [
-      SessionStore spawnWith: #{#now => 42}
-    ] raise: #instantiation_error
+    self should: [SessionStore spawnWith: #{#now => 42}] raise: #instantiation_error
 
   testDefaultTtlIsTenMinutes =>
     self assert: SessionStore defaultTtl equals: 600000
@@ -148,7 +126,9 @@ TestCase subclass: SessionStoreTest
     late := self otherSession
     store create: late boundTo: self.binding
     clock time: 599999 + 600000
-    self assert: (store consume: late state boundTo: self.binding) error code equals: "expired_session"
+    self
+      assert: (store consume: late state boundTo: self.binding) error code
+      equals: "expired_session"
 
   // === consume:boundTo: ===
   testConsumeAnswersSessionOnce =>
@@ -171,12 +151,8 @@ TestCase subclass: SessionStoreTest
     store := SessionStore spawn
     store create: self.session boundTo: self.binding
     @expect type
-    self should: [
-      store consume: self.session state boundTo: nil
-    ] raise: #user_error
-    self should: [
-      store consume: self.session state boundTo: ""
-    ] raise: #user_error
+    self should: [store consume: self.session state boundTo: nil] raise: #user_error
+    self should: [store consume: self.session state boundTo: ""] raise: #user_error
     // A raising consume does not burn the session.
     self assert: (store consume: self.session state boundTo: self.binding) isOk
 
@@ -236,11 +212,17 @@ TestCase subclass: SessionStoreTest
     clock := FakeClock spawnWith: #{#time => 0}
     store := self storeWith: clock
     store create: self.session boundTo: self.binding
-    self assert: (store peek: Secrets generate boundTo: self.binding) error code equals: "reused_state"
-    self assert: (store peek: self.session state boundTo: Secrets generate) error code equals: "session_mismatch"
+    self
+      assert: (store peek: Secrets generate boundTo: self.binding) error code
+      equals: "reused_state"
+    self
+      assert: (store peek: self.session state boundTo: Secrets generate) error code
+      equals: "session_mismatch"
     self assert: store size equals: 1
     clock time: 1000
-    self assert: (store peek: self.session state boundTo: self.binding) error code equals: "expired_session"
+    self
+      assert: (store peek: self.session state boundTo: self.binding) error code
+      equals: "expired_session"
     self assert: store size equals: 1
 
   testPeekWithEmptyBindingRaises =>
@@ -255,7 +237,9 @@ TestCase subclass: SessionStoreTest
     otherBinding := Secrets generate
     store create: self.session boundTo: self.binding
     store create: other boundTo: otherBinding
-    self assert: (store consume: self.session state boundTo: otherBinding) error code equals: "session_mismatch"
+    self
+      assert: (store consume: self.session state boundTo: otherBinding) error code
+      equals: "session_mismatch"
     got := (store consume: other state boundTo: otherBinding) unwrap
     self assert: got state equals: other state
 
@@ -276,7 +260,9 @@ TestCase subclass: SessionStoreTest
     self assert: store size equals: 2
     out := store consume: self.session state boundTo: self.binding
     self assert: out error code equals: "reused_state"
-    self assert: (store consume: late state boundTo: self.binding) error code equals: "expired_session"
+    self
+      assert: (store consume: late state boundTo: self.binding) error code
+      equals: "expired_session"
     self assert: (store consume: fresh state boundTo: self.binding) isOk
 
   testSweepRunsOnConsume =>
@@ -330,7 +316,9 @@ TestCase subclass: SessionStoreTest
     other := Secrets generate
     store issueTicket: other forState: self.session state
     clock time: 3500
-    self assert: (store redeemTicket: other forState: self.session state) error code equals: "reused_state"
+    self
+      assert: (store redeemTicket: other forState: self.session state) error code
+      equals: "reused_state"
 
   // === size cap ===
   testCapRejects =>
@@ -344,7 +332,9 @@ TestCase subclass: SessionStoreTest
     self assert: out error code equals: "session_store_full"
     self assert: store size equals: 2
     // Nothing was stored for the refused login.
-    self assert: (store consume: extra state boundTo: self.binding) error code equals: "reused_state"
+    self
+      assert: (store consume: extra state boundTo: self.binding) error code
+      equals: "reused_state"
 
   testFullStoreWithCodePointStampsRefuses =>
     // Stamps that are all Unicode code points once crossed the FFI as a
@@ -352,14 +342,18 @@ TestCase subclass: SessionStoreTest
     clock := FakeClock spawnWith: #{#time => 1000}
     store := self storeWith: clock options: #{#maxSessions => 1}
     store create: self.session boundTo: self.binding
-    self assert: (store create: self otherSession boundTo: self.binding) error code equals: "session_store_full"
+    self
+      assert: (store create: self otherSession boundTo: self.binding) error code
+      equals: "session_store_full"
 
   testCapKeepsLiveSessions =>
     clock := FakeClock spawnWith: #{#time => 0}
     store := self storeWith: clock options: #{#maxSessions => 1}
     store create: self.session boundTo: self.binding
     clock time: 999
-    self assert: (store create: self otherSession boundTo: self.binding) error code equals: "session_store_full"
+    self
+      assert: (store create: self otherSession boundTo: self.binding) error code
+      equals: "session_store_full"
     self assert: (store consume: self.session state boundTo: self.binding) isOk
 
   testFullStoreDropsExpiredSessions =>
@@ -371,7 +365,9 @@ TestCase subclass: SessionStoreTest
     clock time: 1000
     fresh := self otherSession
     self assert: (store create: fresh boundTo: self.binding) isOk
-    self assert: (store consume: self.session state boundTo: self.binding) error code equals: "reused_state"
+    self
+      assert: (store consume: self.session state boundTo: self.binding) error code
+      equals: "reused_state"
     self assert: (store consume: fresh state boundTo: self.binding) isOk
 
   testSweepFreesRoomWhenFull =>
@@ -395,12 +391,16 @@ TestCase subclass: SessionStoreTest
     second := self otherSession
     store create: second boundTo: self.binding
     clock time: 600
-    self assert: (store create: self otherSession boundTo: self.binding) error code equals: "session_store_full"
+    self
+      assert: (store create: self otherSession boundTo: self.binding) error code
+      equals: "session_store_full"
     // The oldest session expires at 0 + ttl: refused without a sweep until
     // then.
     self assert: (store fieldAt: #fullUntil) values asList equals: #(1000)
     clock time: 999
-    self assert: (store create: self otherSession boundTo: self.binding) error code equals: "session_store_full"
+    self
+      assert: (store create: self otherSession boundTo: self.binding) error code
+      equals: "session_store_full"
     clock time: 1000
     third := self otherSession
     self assert: (store create: third boundTo: self.binding) isOk
@@ -409,10 +409,14 @@ TestCase subclass: SessionStoreTest
     // expires first.
     self assert: (store fieldAt: #fullUntil) values asList equals: #(1100)
     clock time: 1050
-    self assert: (store create: self otherSession boundTo: self.binding) error code equals: "session_store_full"
+    self
+      assert: (store create: self otherSession boundTo: self.binding) error code
+      equals: "session_store_full"
     clock time: 1500
     self assert: (store create: self otherSession boundTo: self.binding) isOk
-    self assert: (store consume: second state boundTo: self.binding) error code equals: "reused_state"
+    self
+      assert: (store consume: second state boundTo: self.binding) error code
+      equals: "reused_state"
     self assert: (store consume: third state boundTo: self.binding) isOk
 
   testConsumeFreesSlotBeforeFullUntil =>
@@ -424,7 +428,9 @@ TestCase subclass: SessionStoreTest
     store consume: self.session state boundTo: self.binding
     // fullUntil is far off, but the store has room: no sweep needed.
     self assert: (store create: late boundTo: self.binding) isOk
-    self assert: (store create: self otherSession boundTo: self.binding) error code equals: "session_store_full"
+    self
+      assert: (store create: self otherSession boundTo: self.binding) error code
+      equals: "session_store_full"
     self assert: (store consume: late state boundTo: self.binding) isOk
 
   testFullUntilIsPerTable =>
@@ -495,9 +501,17 @@ TestCase subclass: SessionStoreTest
 
   testSecretSelectorsCoverEverySecretMessage =>
     secret := SessionStore secretSelectors
-    #(#create:boundTo:, #restore:boundTo:, #consume:boundTo:, #peek:boundTo:, #issueTicket:forState:, #redeemTicket:forState:) do: [:sel |
-      self assert: (secret includes: sel)
-    ]
+    #(
+      #create:boundTo:,
+      #restore:boundTo:,
+      #consume:boundTo:,
+      #peek:boundTo:,
+      #issueTicket:forState:,
+      #redeemTicket:forState:
+    )
+      do: [:sel |
+        self assert: (secret includes: sel)
+      ]
 
   // BT-4567: with `sys:log` on, the formatted status (the part OTP passes
   // through format_status/1) redacts the arguments and replies of the
@@ -536,7 +550,9 @@ TestCase subclass: SessionStoreTest
     self assert: (store restore: taken boundTo: self.binding) isOk
     self assert: store size equals: 1
     // Still bound: another binding burns it.
-    self assert: (store consume: self.session state boundTo: Secrets generate) error code equals: "session_mismatch"
+    self
+      assert: (store consume: self.session state boundTo: Secrets generate) error code
+      equals: "session_mismatch"
 
   testRestoredSessionKeepsItsVerifierAndNonce =>
     store := SessionStore spawn
@@ -557,7 +573,9 @@ TestCase subclass: SessionStoreTest
     (store restore: taken boundTo: self.binding) unwrap
     // Created at 1000 with a 1000 ms TTL: expired at 2000, restore or not.
     clock time: 2000
-    self assert: (store consume: self.session state boundTo: self.binding) error code equals: "expired_session"
+    self
+      assert: (store consume: self.session state boundTo: self.binding) error code
+      equals: "expired_session"
 
   testRestoreWithSystemClockKeepsTheExpiry =>
     // Wide margins: test classes run concurrently, so a tight TTL flakes.
@@ -567,7 +585,9 @@ TestCase subclass: SessionStoreTest
     Timer sleep: 300
     (store restore: taken boundTo: self.binding) unwrap
     Timer sleep: 900
-    self assert: (store consume: self.session state boundTo: self.binding) error code equals: "expired_session"
+    self
+      assert: (store consume: self.session state boundTo: self.binding) error code
+      equals: "expired_session"
 
   testRestoreOfAnExpiredSessionStoresNothing =>
     clock := FakeClock spawnWith: #{#time => 1000}
@@ -583,7 +603,9 @@ TestCase subclass: SessionStoreTest
     store := self storeWith: clock
     (store restore: (self.session withCreatedAt: 999999) boundTo: self.binding) unwrap
     clock time: 2000
-    self assert: (store consume: self.session state boundTo: self.binding) error code equals: "expired_session"
+    self
+      assert: (store consume: self.session state boundTo: self.binding) error code
+      equals: "expired_session"
 
   testRestoreIntoAFullStoreAnswersFull =>
     clock := FakeClock spawnWith: #{#time => 1000}
@@ -591,12 +613,12 @@ TestCase subclass: SessionStoreTest
     store create: self.session boundTo: self.binding
     taken := (store consume: self.session state boundTo: self.binding) unwrap
     store create: self otherSession boundTo: self.binding
-    self assert: (store restore: taken boundTo: self.binding) error code equals: "session_store_full"
+    self
+      assert: (store restore: taken boundTo: self.binding) error code
+      equals: "session_store_full"
     self assert: store size equals: 1
 
   testRestoreOfAStoredStateRaises =>
     store := SessionStore spawn
     stored := (store create: self.session boundTo: self.binding) unwrap
-    self should: [
-      store restore: stored boundTo: self.binding
-    ] raise: #user_error
+    self should: [store restore: stored boundTo: self.binding] raise: #user_error

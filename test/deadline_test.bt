@@ -37,10 +37,7 @@ TestCase subclass: DeadlineTest
   discover: opts :: Dictionary -> OAuthServer =>
     all := #{#allowUnsafeHttp => true}
     opts keysAndValuesDo: [:k :v | all := all at: k put: v]
-    (OAuthServer
-      fromDiscovery: self.provider issuer
-      preset: #{}
-      options: all) unwrap
+    (OAuthServer fromDiscovery: self.provider issuer preset: #{} options: all) unwrap
 
   // A code exchange through `server`, for a fresh stored session.
   exchangeWith: server :: OAuthServer -> Result =>
@@ -51,11 +48,7 @@ TestCase subclass: DeadlineTest
       handleCallback: #(#("code", "code-1"), #("state", sess state))
       store: self.store
       boundTo: self.binding) unwrap
-    OAuthFlows
-      exchangeCode: server
-      client: self.reg
-      callback: cb
-      store: self.store
+    OAuthFlows exchangeCode: server client: self.reg callback: cb store: self.store
 
   now -> Integer => Erlang erlang monotonic_time: #millisecond
 
@@ -102,7 +95,9 @@ TestCase subclass: DeadlineTest
       with: #()
       with: config
     self assert: (OAuthError fromOidcc: result error) code equals: "transport"
-    self assert: ((OAuthError fromOidcc: result error) description includesSubstring: "deadline exceeded")
+    self
+      assert: ((OAuthError fromOidcc: result error) description
+        includesSubstring: "deadline exceeded")
     self assert: self now - before < 1000
 
   testSlowRefreshAnswersDeadline =>
@@ -110,10 +105,7 @@ TestCase subclass: DeadlineTest
     server := self discover: #{#deadline => 300}
     self.provider slow: "/token" by: 1000
     before := self now
-    result := OAuthFlows
-      refresh: server
-      client: self.reg
-      tokenSet: toks
+    result := OAuthFlows refresh: server client: self.reg tokenSet: toks
     self assertDeadline: result
     self assert: self now - before < 800
 
@@ -122,10 +114,7 @@ TestCase subclass: DeadlineTest
     server := self discover: #{#deadline => 300}
     self.provider slow: "/userinfo" by: 1000
     before := self now
-    result := OAuthFlows
-      userInfo: server
-      client: self.reg
-      tokenSet: toks
+    result := OAuthFlows userInfo: server client: self.reg tokenSet: toks
     self assertDeadline: result
     self assert: self now - before < 800
 
@@ -136,27 +125,15 @@ TestCase subclass: DeadlineTest
     self.provider slow: "/token" by: 600
     toks := (self exchangeWith: server) unwrap
     self assert: (self exchangeWith: server) isOk
-    self
-      assert: (OAuthFlows
-        refresh: server
-        client: self.reg
-        tokenSet: toks) isOk
+    self assert: (OAuthFlows refresh: server client: self.reg tokenSet: toks) isOk
 
   testDefaultDeadlineKeepsNormalFlows =>
     server := self discover: #{}
     self.provider slow: "/token" by: 200
     toks := (self exchangeWith: server) unwrap
     self.provider rotateKeyTo: "key-2"
-    self
-      assert: (OAuthFlows
-        refresh: server
-        client: self.reg
-        tokenSet: toks) isOk
-    self
-      assert: (OAuthFlows
-        userInfo: server
-        client: self.reg
-        tokenSet: toks) isOk
+    self assert: (OAuthFlows refresh: server client: self.reg tokenSet: toks) isOk
+    self assert: (OAuthFlows userInfo: server client: self.reg tokenSet: toks) isOk
 
   testBadDeadlineRaises =>
     #(0, -1, "soon", 1.5) do: [:value |
@@ -165,9 +142,7 @@ TestCase subclass: DeadlineTest
 
   testShimRefusesBadDeadline =>
     // The Erlang API refuses it too, rather than using the default.
-    found := Erlang oauth_oidcc discover: self.provider issuer with: #{
-      #client => HTTPClient,
-      #allow_unsafe_http => true,
-      #deadline => 0
-    }
+    found := Erlang oauth_oidcc
+      discover: self.provider issuer
+      with: #{#client => HTTPClient, #allow_unsafe_http => true, #deadline => 0}
     self assert: (OAuthError fromOidcc: found error) code equals: "invalid_option"
