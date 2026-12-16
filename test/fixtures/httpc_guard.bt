@@ -25,25 +25,14 @@ Object subclass: HttpcGuard
   /// are already on are left alone (turning them on again would reset
   /// them).
   class install -> Nil =>
-    self arities
-      do: [:arity |
-        self
-          count: #httpc
-          function: #request
-          arity: arity
-      ]
+    self arities do: [:arity | self count: #httpc function: #request arity: arity]
     nil
 
   /// The number of `httpc:request/4,5` calls since `install`.
   class calls -> Integer =>
     self arities
       inject: 0
-      into: [:sum :arity |
-        sum + (self
-          callsTo: #httpc
-          function: #request
-          arity: arity)
-      ]
+      into: [:sum :arity | sum + (self callsTo: #httpc function: #request arity: arity)]
 
   /// Turn on the call counter for `module:function/arity` unless it is
   /// already on. The module is loaded first: a pattern set on an unloaded
@@ -52,13 +41,7 @@ Object subclass: HttpcGuard
     Erlang code ensure_loaded: module
     mfa := {module, name, arity}
     {_, current} := Erlang erlang trace_info: mfa with: #call_count
-    current =:= false
-      ifTrue: [
-        Erlang erlang
-          trace_pattern: mfa
-          with: true
-          with: #(#call_count)
-      ]
+    current =:= false ifTrue: [Erlang erlang trace_pattern: mfa with: true with: #(#call_count)]
     nil
 
   /// Calls to `module:function/arity` since its counter was turned on; 0

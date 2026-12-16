@@ -51,12 +51,8 @@ typed Value subclass: OAuthSession
   class jsonMapping -> JsonMapping =>
     JsonMapping new
       |> mapField: #state
-      |> mapField: #nonce
-         to: "nonce"
-         using: [:_ :: String | OAuthError redacted]
-      |> mapField: #codeVerifier
-         to: "codeVerifier"
-         using: [:_ :: String | OAuthError redacted]
+      |> mapField: #nonce to: "nonce" using: [:_ :: String | OAuthError redacted]
+      |> mapField: #codeVerifier to: "codeVerifier" using: [:_ :: String | OAuthError redacted]
       |> mapField: #issuer
       |> mapField: #redirectUri
       |> mapField: #createdAt

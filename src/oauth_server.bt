@@ -100,18 +100,14 @@ typed Value subclass: OAuthServer
   /// Discover the provider a preset names (`#issuer`), with its quirks.
   class fromPreset: preset :: Dictionary -> Result(OAuthServer, OAuthError) =>
     issuer := preset at: #issuer ifAbsent: [nil]
-    (issuer isKindOf: String) ifFalse: [
-      ^Result error: (OAuthError config: "preset has no #issuer")
-    ]
+    (issuer isKindOf: String) ifFalse: [^Result error: (OAuthError config: "preset has no #issuer")]
     self fromDiscovery: issuer preset: preset
 
   /// Discover the provider at `issuer`, applying the preset's
   /// `#documentOverrides` and endpoints (see `ProviderPresets`).
-  class fromDiscovery: issuer :: String preset: preset :: Dictionary -> Result(OAuthServer, OAuthError) =>
-    self
-      fromDiscovery: issuer
-      preset: preset
-      options: #{}
+  class fromDiscovery: issuer :: String
+    preset: preset :: Dictionary -> Result(OAuthServer, OAuthError) =>
+    self fromDiscovery: issuer preset: preset options: #{}
 
   /// As `fromDiscovery:preset:`, with transport options:
   ///
@@ -131,30 +127,24 @@ typed Value subclass: OAuthServer
   ///
   /// An unknown option, a `#minJwksReloadInterval` that is not an
   /// Integer >= 0, or a `#deadline` that is not an Integer > 0, raises.
-  class fromDiscovery: issuer :: String preset: preset :: Dictionary options: opts :: Dictionary -> Result(OAuthServer, OAuthError) =>
+  class fromDiscovery: issuer :: String
+    preset: preset :: Dictionary
+    options: opts :: Dictionary -> Result(OAuthServer, OAuthError) =>
     known := #(#maxBodyBytes, #timeout, #deadline, #allowUnsafeHttp, #minJwksReloadInterval)
     bad := opts keys reject: [:k | known includes: k]
-    bad isEmpty ifFalse: [
-      Error signal: "OAuthServer: unknown options {bad printString}"
+    bad isEmpty ifFalse: [Error signal: "OAuthServer: unknown options {bad printString}"]
+    (opts includesKey: #deadline) ifTrue: [
+      deadline := opts at: #deadline
+      ((deadline isKindOf: Integer) and: [deadline > 0]) ifFalse: [
+        Error signal: "OAuthServer: #deadline must be an Integer > 0"
+      ]
     ]
-    (opts includesKey: #deadline)
-      ifTrue: [
-        deadline := opts at: #deadline
-        ((deadline isKindOf: Integer) and: [
-          deadline > 0
-        ]) ifFalse: [
-          Error signal: "OAuthServer: #deadline must be an Integer > 0"
-        ]
+    (opts includesKey: #minJwksReloadInterval) ifTrue: [
+      interval := opts at: #minJwksReloadInterval
+      ((interval isKindOf: Integer) and: [interval >= 0]) ifFalse: [
+        Error signal: "OAuthServer: #minJwksReloadInterval must be an Integer >= 0"
       ]
-    (opts includesKey: #minJwksReloadInterval)
-      ifTrue: [
-        interval := opts at: #minJwksReloadInterval
-        ((interval isKindOf: Integer) and: [
-          interval >= 0
-        ]) ifFalse: [
-          Error signal: "OAuthServer: #minJwksReloadInterval must be an Integer >= 0"
-        ]
-      ]
+    ]
     shimOpts := #{
       #client => HTTPClient,
       #document_overrides => (preset at: #documentOverrides ifAbsent: [#{}]),
@@ -169,14 +159,13 @@ typed Value subclass: OAuthServer
     (opts includesKey: #deadline) ifTrue: [
       shimOpts := shimOpts at: #deadline put: (opts at: #deadline)
     ]
-    (opts includesKey: #minJwksReloadInterval)
-      ifTrue: [
-        shimOpts := shimOpts at: #min_jwks_reload_interval put: (opts at: #minJwksReloadInterval)
-      ]
+    (opts includesKey: #minJwksReloadInterval) ifTrue: [
+      shimOpts := shimOpts at: #min_jwks_reload_interval put: (opts at: #minJwksReloadInterval)
+    ]
     found := Erlang oauth_oidcc discover: issuer with: shimOpts
-    found ifOk: [:info |
-      Result ok: (self fromShim: info preset: preset)
-    ] ifError: [:reason | Result error: (OAuthError fromOidcc: reason)]
+    found
+      ifOk: [:info | Result ok: (self fromShim: info preset: preset)]
+      ifError: [:reason | Result error: (OAuthError fromOidcc: reason)]
 
   /// Build the server from the shim's discovery answer.
   class fromShim: info :: Dictionary preset: preset :: Dictionary -> OAuthServer =>
@@ -186,14 +175,9 @@ typed Value subclass: OAuthServer
       #context => context,
       #metadata => metadata
     } := info
-    revocation := advertisedRevocation
-      ifNil: [
-        self
-          endpoint: #revocationEndpoint
-          path: #revocationPath
-          issuer: issuer
-          preset: preset
-      ]
+    revocation := advertisedRevocation ifNil: [
+      self endpoint: #revocationEndpoint path: #revocationPath issuer: issuer preset: preset
+    ]
     self
       new: #{
         #issuer => issuer,
@@ -212,11 +196,17 @@ typed Value subclass: OAuthServer
   /// URL (`key`) when `issuer` is the preset's own `#issuer`; else the
   /// preset's path (`pathKey`, which must start with `/`) appended to
   /// `issuer`; else nil.
-  class endpoint: key :: Symbol path: pathKey :: Symbol issuer: issuer :: String preset: preset :: Dictionary -> String | Nil =>
+  class endpoint: key :: Symbol
+    path: pathKey :: Symbol
+    issuer: issuer :: String
+    preset: preset :: Dictionary -> String | Nil =>
     presetIssuer := preset at: #issuer ifAbsent: [nil]
     ((presetIssuer isKindOf: String) and: [
       (self trimSlash: presetIssuer) =:= (self trimSlash: issuer)
-    ]) ifTrue: [^preset at: key ifAbsent: [nil]]
+    ])
+      ifTrue: [
+        ^preset at: key ifAbsent: [nil]
+      ]
     path := preset at: pathKey ifAbsent: [nil]
     // Only an absolute path: "oauth/x" or "@evil.test/x" would change the host.
     ((path isKindOf: String) and: [path startsWith: "/"]) ifFalse: [^nil]
@@ -235,8 +225,7 @@ typed Value subclass: OAuthServer
       |> mapField: #tokenInfoEndpoint
 
   /// The token endpoint from discovery, or nil.
-  tokenEndpoint -> String | Nil =>
-    self.metadata at: #token_endpoint ifAbsent: [nil]
+  tokenEndpoint -> String | Nil => self.metadata at: #token_endpoint ifAbsent: [nil]
 
   /// `OAuthServer(issuer: ..., revocationEndpoint: ..., tokenInfoEndpoint: ...)`.
   /// The context is never shown.

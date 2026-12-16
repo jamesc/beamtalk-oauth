@@ -58,20 +58,15 @@ TestCase subclass: OAuthFlowsTest
     cb withSession: sess
 
   // `self exchange:client:callback:store:` with the test's store.
-  exchange: server :: OAuthServer client: reg :: ClientRegistration callback: cb :: Callback -> Result =>
-    OAuthFlows
-      exchangeCode: server
-      client: reg
-      callback: cb
-      store: self.store
+  exchange: server :: OAuthServer
+    client: reg :: ClientRegistration
+    callback: cb :: Callback -> Result =>
+    OAuthFlows exchangeCode: server client: reg callback: cb store: self.store
 
   // A completed code exchange.
   exchange -> TokenSet =>
     sess := self newSession
-    (self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)) unwrap
+    (self exchange: self.server client: self.reg callback: (self callbackFor: sess)) unwrap
 
   // The query of `url` as a Dictionary.
   queryOf: url :: String -> Dynamic => OAuthFlows parseQuery: url
@@ -95,16 +90,17 @@ TestCase subclass: OAuthFlowsTest
     self assert: (q at: "nonce") equals: sess nonce
     self assert: (q at: "scope") equals: "openid profile"
     self assert: (q at: "code_challenge_method") equals: "S256"
-    challenge := (Erlang crypto hash: #sha256 with: sess codeVerifier) asBase64Url replaceAll: "=" with: ""
+    challenge := (Erlang crypto hash: #sha256 with: sess codeVerifier) asBase64Url
+      replaceAll: "="
+      with: ""
     self assert: (q at: "code_challenge") equals: challenge
     self deny: (url includesSubstring: sess codeVerifier)
     // Building the URL makes no request.
     self assert: self.provider lastTokenRequest equals: nil
 
   testAuthorizeUrlAddsOpenidAndExtras =>
-    self.server := self discover: #{
-      #authorizeParams => #{"access_type" => "offline", "prompt" => "none"}
-    }
+    self.server := self
+      discover: #{#authorizeParams => #{"access_type" => "offline", "prompt" => "none"}}
     sess := self newSession
     url := (OAuthFlows
       authorizeUrl: self.server
@@ -120,21 +116,18 @@ TestCase subclass: OAuthFlowsTest
 
   testAuthorizeUrlRefusesReservedExtras =>
     sess := self newSession
-    #("state", "code_challenge_method", "nonce", "redirect_uri", "iss", "jti")
-      do: [:name |
-        got := OAuthFlows
-          authorizeUrl: self.server
-          client: self.reg
-          scopes: #("openid")
-          session: sess
-          extraParams: (#{} at: name put: "x")
-        self assert: (self codeOf: got) equals: "config"
-      ]
+    #("state", "code_challenge_method", "nonce", "redirect_uri", "iss", "jti") do: [:name |
+      got := OAuthFlows
+        authorizeUrl: self.server
+        client: self.reg
+        scopes: #("openid")
+        session: sess
+        extraParams: (#{} at: name put: "x")
+      self assert: (self codeOf: got) equals: "config"
+    ]
 
   testAuthorizeUrlRequiresS256 =>
-    self.provider discoveryOverrides: #{
-      "code_challenge_methods_supported" => #("plain")
-    }
+    self.provider discoveryOverrides: #{"code_challenge_methods_supported" => #("plain")}
     self.server := self discover: #{}
     got := OAuthFlows
       authorizeUrl: self.server
@@ -142,9 +135,7 @@ TestCase subclass: OAuthFlowsTest
       scopes: #("openid")
       session: self newSession
     self assert: (self codeOf: got) equals: "no_supported_code_challenge"
-    self.provider discoveryOverrides: #{
-      "code_challenge_methods_supported" => nil
-    }
+    self.provider discoveryOverrides: #{"code_challenge_methods_supported" => nil}
     self.server := self discover: #{}
     missing := OAuthFlows
       authorizeUrl: self.server
@@ -156,40 +147,26 @@ TestCase subclass: OAuthFlowsTest
   testAuthorizeUrlChecksSessionAndRedirect =>
     sess := self newSession
     other := sess withIssuer: "https://other.test"
-    got := OAuthFlows
-      authorizeUrl: self.server
-      client: self.reg
-      scopes: #("openid")
-      session: other
+    got := OAuthFlows authorizeUrl: self.server client: self.reg scopes: #("openid") session: other
     self assert: (self codeOf: got) equals: "session_mismatch"
     // A registration built without validation is re-checked.
     bad := self.reg withRedirectUri: "http://localhost/cb"
     badSess := sess withRedirectUri: "http://localhost/cb"
-    refused := OAuthFlows
-      authorizeUrl: self.server
-      client: bad
-      scopes: #("openid")
-      session: badSess
+    refused := OAuthFlows authorizeUrl: self.server client: bad scopes: #("openid") session: badSess
     self assert: (self codeOf: refused) equals: "insecure_endpoint"
 
   // ===== Callback =====
   testHandleCallback =>
     sess := self newSession
     query := #(#("code", "code-9"), #("state", sess state), #("iss", self.provider issuer))
-    cb := (OAuthFlows
-      handleCallback: query
-      store: self.store
-      boundTo: self.binding) unwrap
+    cb := (OAuthFlows handleCallback: query store: self.store boundTo: self.binding) unwrap
     self assert: cb code equals: "code-9"
     self assert: cb iss equals: self.provider issuer
     self assert: cb session state equals: sess state
     self assert: cb session nonce equals: sess nonce
     self deny: (cb printString includesSubstring: "code-9")
     // Single use.
-    again := OAuthFlows
-      handleCallback: query
-      store: self.store
-      boundTo: self.binding
+    again := OAuthFlows handleCallback: query store: self.store boundTo: self.binding
     self assert: (self codeOf: again) equals: "reused_state"
 
   testHandleCallbackWithFullTicketTable =>
@@ -209,34 +186,22 @@ TestCase subclass: OAuthFlowsTest
   testHandleCallbackAcceptsQueryStringAndUrl =>
     sess := self newSession
     raw := "?code=abc&state={sess state}"
-    cb := (OAuthFlows
-      handleCallback: raw
-      store: self.store
-      boundTo: self.binding) unwrap
+    cb := (OAuthFlows handleCallback: raw store: self.store boundTo: self.binding) unwrap
     self assert: cb code equals: "abc"
     self assert: cb iss equals: nil
     sess2 := self newSession
     url := "{self redirectUri}?code=def&state={sess2 state}"
-    cb2 := (OAuthFlows
-      handleCallback: url
-      store: self.store
-      boundTo: self.binding) unwrap
+    cb2 := (OAuthFlows handleCallback: url store: self.store boundTo: self.binding) unwrap
     self assert: cb2 code equals: "def"
     sess3 := self newSession
     dict := #{"code" => "ghi", "state" => sess3 state}
-    cb3 := (OAuthFlows
-      handleCallback: dict
-      store: self.store
-      boundTo: self.binding) unwrap
+    cb3 := (OAuthFlows handleCallback: dict store: self.store boundTo: self.binding) unwrap
     self assert: cb3 code equals: "ghi"
 
   testDuplicateCallbackParameterIsParseError =>
     sess := self newSession
     raw := "code=a&state={sess state}&state={sess state}"
-    got := OAuthFlows
-      handleCallback: raw
-      store: self.store
-      boundTo: self.binding
+    got := OAuthFlows handleCallback: raw store: self.store boundTo: self.binding
     self assert: (self codeOf: got) equals: "parse"
     dupCode := OAuthFlows
       handleCallback: #(#("code", "a"), #("code", "b"), #("state", sess state))
@@ -256,10 +221,7 @@ TestCase subclass: OAuthFlowsTest
     // No provider sends a callback with neither code nor error: the
     // session it names is left alone (BT-4613).
     self assert: self.store size equals: 1
-    noState := OAuthFlows
-      handleCallback: "code=a"
-      store: self.store
-      boundTo: self.binding
+    noState := OAuthFlows handleCallback: "code=a" store: self.store boundTo: self.binding
     self assert: (self codeOf: noState) equals: "parse"
     emptyCode := OAuthFlows
       handleCallback: "code=&state={sess state}"
@@ -274,21 +236,14 @@ TestCase subclass: OAuthFlowsTest
       boundTo: self.binding
     self assert: (self codeOf: flag) equals: "parse"
     self
-      assert: (self
-        codeOf: (OAuthFlows
-          handleCallback: 42
-          store: self.store
-          boundTo: self.binding))
+      assert: (self codeOf: (OAuthFlows handleCallback: 42 store: self.store boundTo: self.binding))
       equals: "parse"
     self assert: self.store size equals: 0
 
   testProviderErrorIsVerbatimAndBurnsSession =>
     sess := self newSession
     raw := "error=access_denied&error_description=User%20said%20no&state={sess state}"
-    got := OAuthFlows
-      handleCallback: raw
-      store: self.store
-      boundTo: self.binding
+    got := OAuthFlows handleCallback: raw store: self.store boundTo: self.binding
     err := got error
     self assert: err code equals: "access_denied"
     self assert: err description equals: "User said no"
@@ -297,34 +252,22 @@ TestCase subclass: OAuthFlowsTest
   testProviderErrorWithWrongBindingIsSessionMismatch =>
     sess := self newSession
     raw := "error=access_denied&state={sess state}"
-    got := OAuthFlows
-      handleCallback: raw
-      store: self.store
-      boundTo: Secrets generate
+    got := OAuthFlows handleCallback: raw store: self.store boundTo: Secrets generate
     self assert: (self codeOf: got) equals: "session_mismatch"
 
   testMismatchedBindingIsSessionMismatch =>
     sess := self newSession
     raw := "code=a&state={sess state}"
-    got := OAuthFlows
-      handleCallback: raw
-      store: self.store
-      boundTo: Secrets generate
+    got := OAuthFlows handleCallback: raw store: self.store boundTo: Secrets generate
     self assert: (self codeOf: got) equals: "session_mismatch"
     // The probed session is burned.
-    retry := OAuthFlows
-      handleCallback: raw
-      store: self.store
-      boundTo: self.binding
+    retry := OAuthFlows handleCallback: raw store: self.store boundTo: self.binding
     self assert: (self codeOf: retry) equals: "reused_state"
 
   testCallbackIssMustMatchSession =>
     sess := self newSession
     query := #(#("code", "a"), #("state", sess state), #("iss", "https://attacker.test"))
-    got := OAuthFlows
-      handleCallback: query
-      store: self.store
-      boundTo: self.binding
+    got := OAuthFlows handleCallback: query store: self.store boundTo: self.binding
     self assert: (self codeOf: got) equals: "issuer_mismatch"
     // The forged callback left the session usable (BT-4613).
     self assert: self.store size equals: 1
@@ -338,10 +281,7 @@ TestCase subclass: OAuthFlowsTest
   testProviderErrorWithWrongIssIsIssuerMismatchAndKeepsSession =>
     sess := self newSession
     raw := "error=access_denied&state={sess state}&iss=https%3A%2F%2Fattacker.test"
-    got := OAuthFlows
-      handleCallback: raw
-      store: self.store
-      boundTo: self.binding
+    got := OAuthFlows handleCallback: raw store: self.store boundTo: self.binding
     self assert: (self codeOf: got) equals: "issuer_mismatch"
     self assert: self.store size equals: 1
 
@@ -350,10 +290,7 @@ TestCase subclass: OAuthFlowsTest
     // goes on to consume, which answers (and burns) as before.
     sess := self newSession
     query := #(#("code", "a"), #("state", sess state), #("iss", "https://attacker.test"))
-    got := OAuthFlows
-      handleCallback: query
-      store: self.store
-      boundTo: Secrets generate
+    got := OAuthFlows handleCallback: query store: self.store boundTo: Secrets generate
     self assert: (self codeOf: got) equals: "session_mismatch"
     self assert: self.store size equals: 0
 
@@ -361,10 +298,7 @@ TestCase subclass: OAuthFlowsTest
   testExchangeCode =>
     before := TokenSet now
     sess := self newSession
-    toks := (self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)) unwrap
+    toks := (self exchange: self.server client: self.reg callback: (self callbackFor: sess)) unwrap
     self assert: toks accessToken equals: "at-1"
     self assert: toks refreshToken equals: "rt-1"
     self assert: toks expiresIn equals: 3600
@@ -377,10 +311,7 @@ TestCase subclass: OAuthFlowsTest
 
   testTokenRequestCarriesPkceAndClientAuth =>
     sess := self newSession
-    (self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)) unwrap
+    (self exchange: self.server client: self.reg callback: (self callbackFor: sess)) unwrap
     form := self.provider lastTokenRequest at: #form
     self assert: (form at: "grant_type") equals: "authorization_code"
     self assert: (form at: "code") equals: "code-1"
@@ -401,19 +332,13 @@ TestCase subclass: OAuthFlowsTest
       handleCallback: #(#("code", "code-1"), #("state", state), #("iss", self.provider issuer))
       store: self.store
       boundTo: self.binding) unwrap
-    toks := (self
-      exchange: self.server
-      client: self.reg
-      callback: cb) unwrap
+    toks := (self exchange: self.server client: self.reg callback: cb) unwrap
     self assert: toks subject equals: "user-1"
 
   testNonceMismatchIsMissingClaim =>
     sess := self newSession
     self.provider claims: #{"nonce" => "someone-elses"}
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
     self assert: (self codeOf: got) equals: "missing_claim"
     self deny: (got error printString includesSubstring: "someone-elses")
     detail := got error detail printString
@@ -422,19 +347,13 @@ TestCase subclass: OAuthFlowsTest
 
   testWrongIssuerIsRejectedBeforeNetwork =>
     sess := (self newSession) withIssuer: "https://other.test"
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
     self assert: (self codeOf: got) equals: "session_mismatch"
     self assert: self.provider lastTokenRequest equals: nil
 
   testWrongRedirectIsRejectedBeforeNetwork =>
     sess := (self newSession) withRedirectUri: "http://127.0.0.1:9999/callback"
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
     self assert: (self codeOf: got) equals: "session_mismatch"
     self assert: self.provider lastTokenRequest equals: nil
 
@@ -452,51 +371,36 @@ TestCase subclass: OAuthFlowsTest
     // A server pairing one issuer with another provider's context.
     forged := self.server withIssuer: "https://forged.test"
     sess := (self newSession) withIssuer: "https://forged.test"
-    got := self
-      exchange: forged
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: forged client: self.reg callback: (self callbackFor: sess)
     self assert: (self codeOf: got) equals: "session_mismatch"
     self assert: self.provider lastTokenRequest equals: nil
-    url := OAuthFlows
-      authorizeUrl: forged
-      client: self.reg
-      scopes: #("openid")
-      session: sess
+    url := OAuthFlows authorizeUrl: forged client: self.reg scopes: #("openid") session: sess
     self assert: (self codeOf: url) equals: "session_mismatch"
 
   testCallbackIssIsCheckedAtExchange =>
     sess := self newSession
     cb := (self callbackFor: sess) withIss: "https://other.test"
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: cb
+    got := self exchange: self.server client: self.reg callback: cb
     self assert: (self codeOf: got) equals: "issuer_mismatch"
     self assert: self.provider lastTokenRequest equals: nil
 
   testIssRequiredWhenAdvertised =>
-    self.provider discoveryOverrides: #{
-      "authorization_response_iss_parameter_supported" => true
-    }
+    self.provider discoveryOverrides: #{"authorization_response_iss_parameter_supported" => true}
     self.server := self discover: #{}
     sess := self newSession
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
     self assert: (self codeOf: got) equals: "issuer_mismatch"
     self assert: self.provider lastTokenRequest equals: nil
     sess2 := self newSession
     withIss := (OAuthFlows
-      handleCallback: #(#("code", "code-1"), #("state", sess2 state), #("iss", self.provider issuer))
+      handleCallback: #(
+        #("code", "code-1"),
+        #("state", sess2 state),
+        #("iss", self.provider issuer)
+      )
       store: self.store
       boundTo: self.binding) unwrap
-    self
-      assert: (self
-        exchange: self.server
-        client: self.reg
-        callback: withIss) isOk
+    self assert: (self exchange: self.server client: self.reg callback: withIss) isOk
 
   testInvalidGrantPassesThrough =>
     sess := self newSession
@@ -504,10 +408,7 @@ TestCase subclass: OAuthFlowsTest
       fail: "/token"
       status: 400
       body: #{"error" => "invalid_grant", "error_description" => "code expired"}
-    err := (self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)) error
+    err := (self exchange: self.server client: self.reg callback: (self callbackFor: sess)) error
     self assert: err code equals: "invalid_grant"
     self assert: err status equals: 400
     self assert: err description equals: "code expired"
@@ -515,14 +416,8 @@ TestCase subclass: OAuthFlowsTest
   // ===== Refresh =====
   testRefreshMergesResponse =>
     toks := self exchange
-    self.provider tokenFields: #{
-      "access_token" => "at-2",
-      "refresh_token" => nil
-    }
-    fresh := (OAuthFlows
-      refresh: self.server
-      client: self.reg
-      tokenSet: toks) unwrap
+    self.provider tokenFields: #{"access_token" => "at-2", "refresh_token" => nil}
+    fresh := (OAuthFlows refresh: self.server client: self.reg tokenSet: toks) unwrap
     self assert: fresh accessToken equals: "at-2"
     // The response omitted a refresh token: the old one carries forward.
     self assert: fresh refreshToken equals: "rt-1"
@@ -535,19 +430,13 @@ TestCase subclass: OAuthFlowsTest
   testRefreshTakesNewRefreshToken =>
     toks := self exchange
     self.provider tokenFields: #{"refresh_token" => "rt-2"}
-    fresh := (OAuthFlows
-      refresh: self.server
-      client: self.reg
-      tokenSet: toks) unwrap
+    fresh := (OAuthFlows refresh: self.server client: self.reg tokenSet: toks) unwrap
     self assert: fresh refreshToken equals: "rt-2"
 
   testRefreshRejectsChangedSubject =>
     toks := self exchange
     self.provider claims: #{"sub" => "user-2"}
-    got := OAuthFlows
-      refresh: self.server
-      client: self.reg
-      tokenSet: toks
+    got := OAuthFlows refresh: self.server client: self.reg tokenSet: toks
     self assert: (self codeOf: got) equals: "sub_invalid"
 
   testRefreshRefusesTokensFromAnotherIssuer =>
@@ -564,10 +453,7 @@ TestCase subclass: OAuthFlowsTest
   testRefreshNeedsRefreshTokenAndSubject =>
     toks := self exchange
     self.provider reset
-    noRt := OAuthFlows
-      refresh: self.server
-      client: self.reg
-      tokenSet: (toks withRefreshToken: nil)
+    noRt := OAuthFlows refresh: self.server client: self.reg tokenSet: (toks withRefreshToken: nil)
     self assert: (self codeOf: noRt) equals: "config"
     noClaims := OAuthFlows
       refresh: self.server
@@ -579,10 +465,7 @@ TestCase subclass: OAuthFlowsTest
   // ===== Userinfo =====
   testUserInfo =>
     toks := self exchange
-    info := (OAuthFlows
-      userInfo: self.server
-      client: self.reg
-      tokenSet: toks) unwrap
+    info := (OAuthFlows userInfo: self.server client: self.reg tokenSet: toks) unwrap
     self assert: (info at: "sub") equals: "user-1"
     self assert: (info at: "name") equals: "Fixture User"
     // Without the registration, the client id comes from the ID token.
@@ -592,10 +475,7 @@ TestCase subclass: OAuthFlowsTest
   testUserInfoChecksSubject =>
     toks := self exchange
     self.provider claims: #{"sub" => "user-2"}
-    got := OAuthFlows
-      userInfo: self.server
-      client: self.reg
-      tokenSet: toks
+    got := OAuthFlows userInfo: self.server client: self.reg tokenSet: toks
     self assert: (self codeOf: got) equals: "bad_subject"
 
   testUserInfoRefusesTokensFromAnotherIssuer =>
@@ -630,25 +510,17 @@ TestCase subclass: OAuthFlowsTest
     self assert: self.store size equals: 0
 
   testIssRequirementComesFromContextNotMetadata =>
-    self.provider discoveryOverrides: #{
-      "authorization_response_iss_parameter_supported" => true
-    }
+    self.provider discoveryOverrides: #{"authorization_response_iss_parameter_supported" => true}
     self.server := (self discover: #{}) withMetadata: #{}
     sess := self newSession
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
     self assert: (self codeOf: got) equals: "issuer_mismatch"
     self assert: self.provider lastTokenRequest equals: nil
 
   testMissingIdTokenIsRejected =>
     sess := self newSession
     self.provider tokenFields: #{"id_token" => nil}
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
     self assert: (self codeOf: got) equals: "missing_id_token"
 
   testOidccCrashBecomesErrorWithoutSecrets =>
@@ -661,10 +533,7 @@ TestCase subclass: OAuthFlowsTest
       }
     self.server := self discover: #{}
     sess := self newSession
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
     err := got error
     self assert: err code equals: "oidcc_crash"
     text := err printString ++ err detail printString
@@ -677,43 +546,28 @@ TestCase subclass: OAuthFlowsTest
     self.provider discoveryOverrides: #{"userinfo_endpoint" => nil}
     self.server := self discover: #{}
     toks := self exchange
-    got := OAuthFlows
-      userInfo: self.server
-      client: self.reg
-      tokenSet: toks
+    got := OAuthFlows userInfo: self.server client: self.reg tokenSet: toks
     self assert: (self codeOf: got) equals: "no_userinfo_endpoint"
 
   testForgedServerIsRefusedForRefreshAndUserInfo =>
     toks := self exchange
     self.provider reset
-    self.provider
-      fail: "/userinfo"
-      status: 500
-      body: #{"error" => "server_error"}
+    self.provider fail: "/userinfo" status: 500 body: #{"error" => "server_error"}
     forged := self.server withIssuer: "https://forged.test"
     claims := toks idTokenClaims at: "iss" put: "https://forged.test"
     forgedToks := toks withIdTokenClaims: claims
-    refreshed := OAuthFlows
-      refresh: forged
-      client: self.reg
-      tokenSet: forgedToks
+    refreshed := OAuthFlows refresh: forged client: self.reg tokenSet: forgedToks
     self assert: (self codeOf: refreshed) equals: "session_mismatch"
     self assert: self.provider lastTokenRequest equals: nil
     // A request would have answered the configured 500.
-    info := OAuthFlows
-      userInfo: forged
-      client: self.reg
-      tokenSet: forgedToks
+    info := OAuthFlows userInfo: forged client: self.reg tokenSet: forgedToks
     self assert: (self codeOf: info) equals: "session_mismatch"
 
   testTokensForAnotherClientAreRefused =>
     toks := self exchange
     self.provider reset
     other := self.reg withClientId: "client-2"
-    got := OAuthFlows
-      refresh: self.server
-      client: other
-      tokenSet: toks
+    got := OAuthFlows refresh: self.server client: other tokenSet: toks
     self assert: (self codeOf: got) equals: "session_mismatch"
     self assert: self.provider lastTokenRequest equals: nil
 
@@ -722,40 +576,20 @@ TestCase subclass: OAuthFlowsTest
     sess := self newSession
     // Consume the session as a real callback would, then forge one.
     self.store consume: sess state boundTo: self.binding
-    forged := Callback
-      code: "code-1"
-      iss: nil
-      session: sess
-      ticket: Secrets generate
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: forged
+    forged := Callback code: "code-1" iss: nil session: sess ticket: Secrets generate
+    got := self exchange: self.server client: self.reg callback: forged
     self assert: (self codeOf: got) equals: "reused_state"
     self assert: self.provider lastTokenRequest equals: nil
-    noTicket := Callback
-      code: "code-1"
-      iss: nil
-      session: sess
-      ticket: ""
-    again := self
-      exchange: self.server
-      client: self.reg
-      callback: noTicket
+    noTicket := Callback code: "code-1" iss: nil session: sess ticket: ""
+    again := self exchange: self.server client: self.reg callback: noTicket
     self assert: (self codeOf: again) equals: "reused_state"
 
   testCallbackCannotBeExchangedTwice =>
     cb := self callbackFor: self newSession
-    first := self
-      exchange: self.server
-      client: self.reg
-      callback: cb
+    first := self exchange: self.server client: self.reg callback: cb
     self assert: first isOk
     self.provider reset
-    second := self
-      exchange: self.server
-      client: self.reg
-      callback: cb
+    second := self exchange: self.server client: self.reg callback: cb
     self assert: (self codeOf: second) equals: "reused_state"
     self assert: self.provider lastTokenRequest equals: nil
 
@@ -763,10 +597,7 @@ TestCase subclass: OAuthFlowsTest
     cb := self callbackFor: self newSession
     other := self newSession
     swapped := cb withSession: other
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: swapped
+    got := self exchange: self.server client: self.reg callback: swapped
     self assert: (self codeOf: got) equals: "session_mismatch"
     self assert: self.provider lastTokenRequest equals: nil
 
@@ -778,24 +609,15 @@ TestCase subclass: OAuthFlowsTest
   testExchangeRejectsWrongAudience =>
     sess := self newSession
     self.provider claims: #{"nonce" => sess nonce, "aud" => "another-client"}
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
     self assert: (self codeOf: got) equals: "missing_claim"
 
   // ===== Refresh without an ID token =====
   testRefreshWithoutIdTokenKeepsTheOldOne =>
     toks := self exchange
-    self.provider tokenFields: #{
-      "id_token" => nil,
-      "access_token" => "at-2",
-      "refresh_token" => "rt-2"
-    }
-    fresh := (OAuthFlows
-      refresh: self.server
-      client: self.reg
-      tokenSet: toks) unwrap
+    self.provider
+      tokenFields: #{"id_token" => nil, "access_token" => "at-2", "refresh_token" => "rt-2"}
+    fresh := (OAuthFlows refresh: self.server client: self.reg tokenSet: toks) unwrap
     self assert: fresh accessToken equals: "at-2"
     self assert: fresh refreshToken equals: "rt-2"
     self assert: fresh idToken equals: toks idToken
@@ -808,20 +630,14 @@ TestCase subclass: OAuthFlowsTest
     self.server := self discover: #{}
     toks := self exchange
     self.provider tokenFields: #{"access_token" => "at-2"}
-    fresh := (OAuthFlows
-      refresh: self.server
-      client: self.reg
-      tokenSet: toks) unwrap
+    fresh := (OAuthFlows refresh: self.server client: self.reg tokenSet: toks) unwrap
     self assert: fresh accessToken equals: "at-2"
 
   testRefreshIdTokenWithAnotherSubjectFailsEvenWhenCaptured =>
     toks := self exchange
     self.provider claims: #{"sub" => "user-2"}
     self.provider tokenFields: #{"access_token" => "at-2"}
-    got := OAuthFlows
-      refresh: self.server
-      client: self.reg
-      tokenSet: toks
+    got := OAuthFlows refresh: self.server client: self.reg tokenSet: toks
     self assert: (self codeOf: got) equals: "sub_invalid"
 
   // ===== Hardening, round 2 =====
@@ -859,7 +675,11 @@ TestCase subclass: OAuthFlowsTest
     sess := self newSession
     long := (1 to: 500) inject: "" into: [:acc :i | acc ++ "a"]
     got := OAuthFlows
-      handleCallback: #(#("error", "access_denied"), #("error_description", "line1\nline2" ++ long), #("state", sess state))
+      handleCallback: #(
+        #("error", "access_denied"),
+        #("error_description", "line1\nline2" ++ long),
+        #("state", sess state)
+      )
       store: self.store
       boundTo: self.binding
     desc := got error description
@@ -870,9 +690,7 @@ TestCase subclass: OAuthFlowsTest
   // The fixture rediscovered with signed userinfo (ES256) allowed: a
   // distributed claim is a JWT validated against the userinfo algorithms.
   signedUserinfoServer -> OAuthServer =>
-    self.provider discoveryOverrides: #{
-      "userinfo_signing_alg_values_supported" => #("ES256")
-    }
+    self.provider discoveryOverrides: #{"userinfo_signing_alg_values_supported" => #("ES256")}
     self discover: #{}
 
   // Userinfo claims for `user-1` naming the claim `claimN` from the source
@@ -880,14 +698,12 @@ TestCase subclass: OAuthFlowsTest
   claimsWithSources: endpoints :: List -> Dictionary =>
     names := #{}
     sources := #{}
-    (1 to: endpoints size)
-      do: [:i |
-        names := names at: "claim{i}" put: "src{i}"
-        sources := sources at: "src{i}" put: #{
-          "endpoint" => (endpoints at: i),
-          "access_token" => "ext-at"
-        }
-      ]
+    (1 to: endpoints size) do: [:i |
+      names := names at: "claim{i}" put: "src{i}"
+      sources := sources
+        at: "src{i}"
+        put: #{"endpoint" => (endpoints at: i), "access_token" => "ext-at"}
+    ]
     #{"sub" => "user-1", "_claim_names" => names, "_claim_sources" => sources}
 
   // Answer `/userinfo` with `claims` as JSON.
@@ -901,10 +717,7 @@ TestCase subclass: OAuthFlowsTest
 
   // The userinfo claims for `toks`, with the test's registration.
   userInfoFor: toks :: TokenSet -> Result =>
-    OAuthFlows
-      userInfo: self.server
-      client: self.reg
-      tokenSet: toks
+    OAuthFlows userInfo: self.server client: self.reg tokenSet: toks
 
   testDistributedClaimsFromAnAllowedEndpoint =>
     self.server := self signedUserinfoServer
@@ -925,7 +738,9 @@ TestCase subclass: OAuthFlowsTest
   testInsecureClaimSourceFailsBeforeAnyFetch =>
     self.server := self signedUserinfoServer
     toks := self exchange
-    self userinfoAnswers: (self claimsWithSources: #("{self.provider issuer}/claims", "http://claims.example.test/groups"))
+    self
+      userinfoAnswers: (self
+        claimsWithSources: #("{self.provider issuer}/claims", "http://claims.example.test/groups"))
     log := EventLog spawn
     log listenTo: #(#beamtalk_oauth, #http_adapter, #refused)
     err := (self userInfoFor: toks) error
@@ -942,7 +757,8 @@ TestCase subclass: OAuthFlowsTest
   testInsecureClaimSourceInSignedUserinfo =>
     self.server := self signedUserinfoServer
     toks := self exchange
-    sources := self claimsWithSources: #("{self.provider issuer}/claims", "http://claims.example.test/groups")
+    sources := self
+      claimsWithSources: #("{self.provider issuer}/claims", "http://claims.example.test/groups")
     self.provider
       claims: #{
         "_claim_names" => (sources at: "_claim_names"),
@@ -965,7 +781,12 @@ TestCase subclass: OAuthFlowsTest
     self.provider
       respond: "/userinfo"
       status: 200
-      body: (Json generate: (self claimsWithSources: #("{self.provider issuer}/claims", "http://claims.example.test/groups")))
+      body: (Json
+        generate: (self
+          claimsWithSources: #(
+            "{self.provider issuer}/claims",
+            "http://claims.example.test/groups"
+          )))
       contentType: "application/jwt+json"
     err := (self userInfoFor: toks) error
     self assert: err code equals: "insecure_endpoint"
@@ -973,10 +794,16 @@ TestCase subclass: OAuthFlowsTest
 
   testClaimSourceUrlCredentialsStayOutOfTheError =>
     toks := self exchange
-    self userinfoAnswers: (self claimsWithSources: #("http://user:pw-secret@claims.example.test/groups?access_token=qs-secret#frag"))
+    self
+      userinfoAnswers: (self
+        claimsWithSources: #(
+          "http://user:pw-secret@claims.example.test/groups?access_token=qs-secret#frag"
+        ))
     err := (self userInfoFor: toks) error
     self assert: err code equals: "insecure_endpoint"
-    self assert: err description equals: "claim_source must be https: http://claims.example.test/groups"
+    self
+      assert: err description
+      equals: "claim_source must be https: http://claims.example.test/groups"
     text := err printString ++ err asJson printString ++ err detail printString
     self deny: (text includesSubstring: "pw-secret")
     self deny: (text includesSubstring: "qs-secret")
@@ -997,55 +824,33 @@ TestCase subclass: OAuthFlowsTest
 
   // ===== Non-object JSON bodies =====
   testNonObjectTokenBodyIsAnError =>
-    #("[1, 2]", """at-1""", "42", "null")
-      do: [:body |
-        sess := self newSession
-        self.provider
-          respond: "/token"
-          status: 200
-          body: body
-          contentType: "application/json"
-        got := self
-          exchange: self.server
-          client: self.reg
-          callback: (self callbackFor: sess)
-        self assert: (self codeOf: got) equals: "oidcc_crash"
-        self deny: (got error asJson printString includesSubstring: sess codeVerifier)
-      ]
+    #("[1, 2]", """at-1""", "42", "null") do: [:body |
+      sess := self newSession
+      self.provider respond: "/token" status: 200 body: body contentType: "application/json"
+      got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
+      self assert: (self codeOf: got) equals: "oidcc_crash"
+      self deny: (got error asJson printString includesSubstring: sess codeVerifier)
+    ]
 
   testNonObjectRefreshBodyIsAnError =>
     toks := self exchange
-    #("[1, 2]", """rt-1""", "42")
-      do: [:body |
-        self.provider
-          respond: "/token"
-          status: 200
-          body: body
-          contentType: "application/json"
-        got := OAuthFlows
-          refresh: self.server
-          client: self.reg
-          tokenSet: toks
-        self assert: (self codeOf: got) equals: "oidcc_crash"
-      ]
+    #("[1, 2]", """rt-1""", "42") do: [:body |
+      self.provider respond: "/token" status: 200 body: body contentType: "application/json"
+      got := OAuthFlows refresh: self.server client: self.reg tokenSet: toks
+      self assert: (self codeOf: got) equals: "oidcc_crash"
+    ]
 
   testNonObjectUserinfoBodyIsAnError =>
     toks := self exchange
-    #("[1, 2]", """user-1""", "42", "null")
-      do: [:body |
-        self.provider
-          respond: "/userinfo"
-          status: 200
-          body: body
-          contentType: "application/json"
-        self assert: (self codeOf: (self userInfoFor: toks)) equals: "oidcc_crash"
-      ]
+    #("[1, 2]", """user-1""", "42", "null") do: [:body |
+      self.provider respond: "/userinfo" status: 200 body: body contentType: "application/json"
+      self assert: (self codeOf: (self userInfoFor: toks)) equals: "oidcc_crash"
+    ]
 
   // ===== Pushed authorization requests =====
   testPushedAuthorizationRequestGoesThroughTheAdapter =>
-    self.provider discoveryOverrides: #{
-      "pushed_authorization_request_endpoint" => "{self.provider issuer}/par"
-    }
+    self.provider
+      discoveryOverrides: #{"pushed_authorization_request_endpoint" => "{self.provider issuer}/par"}
     self.server := self discover: #{}
     requestUri := "urn:ietf:params:oauth:request_uri:par-1"
     self.provider
@@ -1068,9 +873,8 @@ TestCase subclass: OAuthFlowsTest
     self assert: (self.provider hits: "/par") equals: 1
 
   testPushedAuthorizationRequestErrorIsRedacted =>
-    self.provider discoveryOverrides: #{
-      "pushed_authorization_request_endpoint" => "{self.provider issuer}/par"
-    }
+    self.provider
+      discoveryOverrides: #{"pushed_authorization_request_endpoint" => "{self.provider issuer}/par"}
     self.server := self discover: #{}
     sess := self newSession
     self.provider
@@ -1088,7 +892,9 @@ TestCase subclass: OAuthFlowsTest
       session: sess) error
     self assert: err code equals: "invalid_request"
     self assert: err status equals: 400
-    self assertRedacted: err of: #(FixtureProvider clientSecret, sess state, sess nonce, sess codeVerifier)
+    self
+      assertRedacted: err
+      of: #(FixtureProvider clientSecret, sess state, sess nonce, sess codeVerifier)
 
   // ===== Redaction =====
   testRefreshErrorEchoingTheRefreshTokenIsRedacted =>
@@ -1104,10 +910,7 @@ TestCase subclass: OAuthFlowsTest
         "client" => FixtureProvider clientSecret,
         "rt-1" => "revoked"
       }
-    err := (OAuthFlows
-      refresh: self.server
-      client: self.reg
-      tokenSet: toks) error
+    err := (OAuthFlows refresh: self.server client: self.reg tokenSet: toks) error
     self assert: err code equals: "invalid_grant"
     self assert: err status equals: 400
     self assertRedacted: err of: #("rt-1", FixtureProvider clientSecret)
@@ -1137,39 +940,26 @@ TestCase subclass: OAuthFlowsTest
         "error_description" => "code code-1 with verifier {sess codeVerifier}",
         "secret" => FixtureProvider clientSecret
       }
-    err := (self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)) error
+    err := (self exchange: self.server client: self.reg callback: (self callbackFor: sess)) error
     self assert: err code equals: "invalid_grant"
     self assertRedacted: err of: #("code-1", sess codeVerifier, FixtureProvider clientSecret)
 
   // Assert that no part of `err` shows any of `secrets`.
   assertRedacted: err :: OAuthError of: secrets :: List(String) -> Nil =>
-    text := err printString
-      ++ err description
-      ++ err asJson printString
-      ++ err detail printString
+    text := err printString ++ err description ++ err asJson printString ++ err detail printString
     secrets do: [:secret | self deny: (text includesSubstring: secret)]
     nil
 
   // ===== Unsigned ID tokens =====
   // `text` as unpadded base64url.
-  base64Url: text :: String -> String =>
-    text asBase64Url replaceAll: "=" with: ""
+  base64Url: text :: String -> String => text asBase64Url replaceAll: "=" with: ""
 
   testAlgNoneIdTokenIsRejected =>
     sess := self newSession
-    header := self base64Url: (Json generate: #{
-      "alg" => "none",
-      "typ" => "JWT"
-    })
+    header := self base64Url: (Json generate: #{"alg" => "none", "typ" => "JWT"})
     payload := self base64Url: (Json generate: self.provider idTokenClaims)
     self.provider tokenFields: #{"id_token" => "{header}.{payload}."}
-    got := self
-      exchange: self.server
-      client: self.reg
-      callback: (self callbackFor: sess)
+    got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
     // oidcc accepts only the advertised algorithms (ES256), so no key
     // verifies an unsigned token.
     self assert: (self codeOf: got) equals: "no_matching_key"

@@ -34,7 +34,9 @@ TestCase subclass: JsonShapeTest
         "scope" => "openid",
         "idToken" => "[redacted]"
       }
-    self assertNoneIn: t asJson printString ++ (Json generate: t) of: #("access-AAA111", "refresh-RRR222", "eyJhbGci", "claims-SUB333")
+    self
+      assertNoneIn: t asJson printString ++ (Json generate: t)
+      of: #("access-AAA111", "refresh-RRR222", "eyJhbGci", "claims-SUB333")
 
   testTokenSetAbsentTokensStayNil =>
     t := TokenSet new: #{#accessToken => "access-AAA111"}
@@ -67,7 +69,9 @@ TestCase subclass: JsonShapeTest
         "redirectUri" => "http://127.0.0.1:1/cb",
         "createdAt" => 42
       }
-    self assertNoneIn: s asJson printString ++ (Json generate: s) of: #("nonce-NNN444", "verifier-VVV555")
+    self
+      assertNoneIn: s asJson printString ++ (Json generate: s)
+      of: #("nonce-NNN444", "verifier-VVV555")
 
   testOAuthSessionEmptySecretsStillRedacted =>
     json := OAuthSession new asJson
@@ -76,11 +80,7 @@ TestCase subclass: JsonShapeTest
 
   testCallbackShape =>
     sess := OAuthSession
-      new: #{
-        #state => "st-1",
-        #nonce => "nonce-NNN444",
-        #codeVerifier => "verifier-VVV555"
-      }
+      new: #{#state => "st-1", #nonce => "nonce-NNN444", #codeVerifier => "verifier-VVV555"}
     cb := Callback
       new: #{
         #code => "code-CCC666",
@@ -94,7 +94,9 @@ TestCase subclass: JsonShapeTest
     self assert: (json at: "iss") equals: "https://idp.example"
     self assert: (json at: "session") equals: sess asJson
     self assert: json size equals: 4
-    self assertNoneIn: json printString ++ (Json generate: cb) of: #("code-CCC666", "ticket-TTT777", "nonce-NNN444", "verifier-VVV555")
+    self
+      assertNoneIn: json printString ++ (Json generate: cb)
+      of: #("code-CCC666", "ticket-TTT777", "nonce-NNN444", "verifier-VVV555")
 
   testClientRegistrationShape =>
     reg := ClientRegistration
@@ -154,4 +156,6 @@ TestCase subclass: JsonShapeTest
 
   testOAuthErrorDetailSecretsRedacted =>
     e := OAuthError fromOidcc: {#bad, Binary fromIolist: #("glpat-abcdefghij1234567890")}
-    self assertNoneIn: e asJson printString ++ (Json generate: e) of: #("glpat-abcdefghij1234567890")
+    self
+      assertNoneIn: e asJson printString ++ (Json generate: e)
+      of: #("glpat-abcdefghij1234567890")

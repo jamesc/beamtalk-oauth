@@ -28,7 +28,9 @@ TestCase subclass: RevocationTest
       options: #{#allowUnsafeHttp => true}) unwrap
 
   publicClient -> ClientRegistration =>
-    (ClientRegistration forClient: FixtureProvider clientId redirect: "http://127.0.0.1:50278/callback") unwrap
+    (ClientRegistration
+      forClient: FixtureProvider clientId
+      redirect: "http://127.0.0.1:50278/callback") unwrap
 
   confidentialClient -> ClientRegistration =>
     (ClientRegistration
@@ -37,22 +39,14 @@ TestCase subclass: RevocationTest
       redirect: "http://127.0.0.1:50278/callback") unwrap
 
   tokens -> TokenSet =>
-    TokenSet new: #{
-      #accessToken => "at-1",
-      #refreshToken => "rt-1",
-      #expiresIn => 3600
-    }
+    TokenSet new: #{#accessToken => "at-1", #refreshToken => "rt-1", #expiresIn => 3600}
 
   revoke: tok :: Object -> Result =>
-    TokenRevocation
-      revoke: self server
-      client: self publicClient
-      token: tok
+    TokenRevocation revoke: self server client: self publicClient token: tok
 
   lastForm -> Dictionary => (self.provider lastRequestTo: "/revoke") at: #form
 
-  lastHeaders -> Dictionary =>
-    (self.provider lastRequestTo: "/revoke") at: #headers
+  lastHeaders -> Dictionary => (self.provider lastRequestTo: "/revoke") at: #headers
 
   // ===== Form fields and hints =====
   testTokenSetRevokesRefreshToken =>
@@ -63,11 +57,7 @@ TestCase subclass: RevocationTest
     self assert: (record at: #method) equals: "POST"
     self
       assert: self lastForm
-      equals: #{
-        "token" => "rt-1",
-        "token_type_hint" => "refresh_token",
-        "client_id" => "client-1"
-      }
+      equals: #{"token" => "rt-1", "token_type_hint" => "refresh_token", "client_id" => "client-1"}
     self assert: (self lastHeaders at: "content-type") equals: "application/x-www-form-urlencoded"
 
   testTokenSetWithoutRefreshRevokesAccessToken =>
@@ -89,10 +79,7 @@ TestCase subclass: RevocationTest
   testRawStringSendsNoHint =>
     got := self revoke: "raw token/+="
     self assert: got isOk
-    self assert: self lastForm equals: #{
-      "token" => "raw token/+=",
-      "client_id" => "client-1"
-    }
+    self assert: self lastForm equals: #{"token" => "raw token/+=", "client_id" => "client-1"}
 
   testRawStringWithHint =>
     got := TokenRevocation
@@ -124,11 +111,7 @@ TestCase subclass: RevocationTest
 
   testOversizedResponseIsTransportError =>
     big := "x" repeat: 1048577
-    self.provider
-      respond: "/revoke"
-      status: 400
-      body: big
-      contentType: "text/plain"
+    self.provider respond: "/revoke" status: 400 body: big contentType: "text/plain"
     err := (self revoke: self tokens) error
     self assert: err code equals: "transport"
 
@@ -150,59 +133,54 @@ TestCase subclass: RevocationTest
   testConfidentialClientUsesBasicWhenAdvertised =>
     // The fixture document omits revocation_endpoint_auth_methods_supported,
     // so the token endpoint's methods apply; they list client_secret_basic.
-    got := TokenRevocation
-      revoke: self server
-      client: self confidentialClient
-      token: self tokens
+    got := TokenRevocation revoke: self server client: self confidentialClient token: self tokens
     self assert: got isOk
     expected := "Basic " ++ "client-1:secret-1" asBase64
     self assert: (self lastHeaders at: "authorization") equals: expected
-    self assert: self lastForm equals: #{
-      "token" => "rt-1",
-      "token_type_hint" => "refresh_token"
-    }
+    self assert: self lastForm equals: #{"token" => "rt-1", "token_type_hint" => "refresh_token"}
 
   testConfidentialClientUsesPostWhenBasicNotAdvertised =>
-    self.provider discoveryOverrides: #{
-      "revocation_endpoint_auth_methods_supported" => #("client_secret_post")
-    }
-    got := TokenRevocation
-      revoke: self server
-      client: self confidentialClient
-      token: self tokens
+    self.provider
+      discoveryOverrides: #{"revocation_endpoint_auth_methods_supported" => #("client_secret_post")}
+    got := TokenRevocation revoke: self server client: self confidentialClient token: self tokens
     self assert: got isOk
     self deny: (self lastHeaders includesKey: "authorization")
     self assert: (self lastForm at: "client_id") equals: "client-1"
     self assert: (self lastForm at: "client_secret") equals: "secret-1"
 
   testConfidentialClientWithoutSecretMethodIsConfigError =>
-    self.provider discoveryOverrides: #{
-      "revocation_endpoint_auth_methods_supported" => #("private_key_jwt")
-    }
-    got := TokenRevocation
-      revoke: self server
-      client: self confidentialClient
-      token: self tokens
+    self.provider
+      discoveryOverrides: #{"revocation_endpoint_auth_methods_supported" => #("private_key_jwt")}
+    got := TokenRevocation revoke: self server client: self confidentialClient token: self tokens
     self assert: got error code equals: "config"
     self assert: (self.provider lastRequestTo: "/revoke") equals: nil
     self deny: (got error printString includesSubstring: "secret-1")
 
   testEmptyAuthMethodsMeanBasic =>
     srv := self server
-    bare := srv withMetadata: ((srv metadata removeKey: #revocation_endpoint_auth_methods_supported) removeKey: #token_endpoint_auth_methods_supported)
+    bare := srv
+      withMetadata: ((srv metadata removeKey: #revocation_endpoint_auth_methods_supported)
+        removeKey: #token_endpoint_auth_methods_supported)
     self assert: (TokenRevocation authMethodFor: bare) equals: "client_secret_basic"
-    self assert: (TokenRevocation authMethodFor: (srv withMetadata: (bare metadata at: #revocation_endpoint_auth_methods_supported put: #()))) equals: "client_secret_basic"
+    self
+      assert: (TokenRevocation
+        authMethodFor: (srv
+          withMetadata: (bare metadata at: #revocation_endpoint_auth_methods_supported put: #())))
+      equals: "client_secret_basic"
 
   testFallsBackToTokenEndpointAuthMethods =>
     srv := self server
-    meta := (srv metadata removeKey: #revocation_endpoint_auth_methods_supported) at: #token_endpoint_auth_methods_supported put: #("client_secret_post")
+    meta := (srv metadata removeKey: #revocation_endpoint_auth_methods_supported)
+      at: #token_endpoint_auth_methods_supported
+      put: #("client_secret_post")
     got := TokenRevocation
       revoke: (srv withMetadata: meta)
       client: self confidentialClient
       token: self tokens
     self assert: got isOk
     self assert: (self lastForm at: "client_secret") equals: "secret-1"
-    basic := (srv withMetadata: (meta at: #token_endpoint_auth_methods_supported put: #("client_secret_basic")))
+    basic := (srv
+      withMetadata: (meta at: #token_endpoint_auth_methods_supported put: #("client_secret_basic")))
     self assert: (TokenRevocation authMethodsOf: basic) equals: #("client_secret_basic")
 
   // ===== Revocation auth methods from discovery (BT-4590) =====
@@ -210,16 +188,12 @@ TestCase subclass: RevocationTest
     // oidcc fills the absent revocation field with client_secret_basic;
     // the provider only takes client_secret_post, so that default must
     // not win over the token endpoint's methods.
-    self.provider discoveryOverrides: #{
-      "token_endpoint_auth_methods_supported" => #("client_secret_post")
-    }
+    self.provider
+      discoveryOverrides: #{"token_endpoint_auth_methods_supported" => #("client_secret_post")}
     srv := self server
     self assert: (srv metadata at: #revocation_endpoint_auth_methods_advertised) equals: false
     self assert: (TokenRevocation authMethodsOf: srv) equals: #("client_secret_post")
-    got := TokenRevocation
-      revoke: srv
-      client: self confidentialClient
-      token: self tokens
+    got := TokenRevocation revoke: srv client: self confidentialClient token: self tokens
     self assert: got isOk
     self deny: (self lastHeaders includesKey: "authorization")
     self assert: (self lastForm at: "client_id") equals: "client-1"
@@ -228,13 +202,9 @@ TestCase subclass: RevocationTest
   testAbsentRevocationMethodsWithNoSecretTokenMethodIsConfigError =>
     // Strict fallback: no Basic guess when the token endpoint names
     // neither secret method.
-    self.provider discoveryOverrides: #{
-      "token_endpoint_auth_methods_supported" => #("private_key_jwt")
-    }
-    got := TokenRevocation
-      revoke: self server
-      client: self confidentialClient
-      token: self tokens
+    self.provider
+      discoveryOverrides: #{"token_endpoint_auth_methods_supported" => #("private_key_jwt")}
+    got := TokenRevocation revoke: self server client: self confidentialClient token: self tokens
     self assert: got error code equals: "config"
     self assert: (self.provider lastRequestTo: "/revoke") equals: nil
 
@@ -242,41 +212,17 @@ TestCase subclass: RevocationTest
     shim := Erlang oauth_oidcc
     url := self bin: "https://idp.test/tenant/.well-known/openid-configuration"
     plain := self bin: "\{""a"":1}"
-    marked := (shim
-      mark_discovery: #get
-      with: url
-      with: plain) asStringUnchecked
+    marked := (shim mark_discovery: #get with: url with: plain) asStringUnchecked
     self assert: (marked includesSubstring: "beamtalk_oauth_revocation_auth_methods_absent")
     named := self bin: "\{""revocation_endpoint_auth_methods_supported"":[]}"
-    self
-      assert: (shim
-        mark_discovery: #get
-        with: url
-        with: named)
-      equals: named
-    self
-      assert: (shim
-        mark_discovery: #post
-        with: url
-        with: plain)
-      equals: plain
+    self assert: (shim mark_discovery: #get with: url with: named) equals: named
+    self assert: (shim mark_discovery: #post with: url with: plain) equals: plain
     jwks := self bin: "https://idp.test/jwks"
-    self
-      assert: (shim
-        mark_discovery: #get
-        with: jwks
-        with: plain)
-      equals: plain
-    #("[1]", "null", "not json")
-      do: [:text |
-        body := self bin: text
-        self
-          assert: (shim
-            mark_discovery: #get
-            with: url
-            with: body)
-          equals: body
-      ]
+    self assert: (shim mark_discovery: #get with: jwks with: plain) equals: plain
+    #("[1]", "null", "not json") do: [:text |
+      body := self bin: text
+      self assert: (shim mark_discovery: #get with: url with: body) equals: body
+    ]
 
   testDiscoveryErrorBodyIsNotMarked =>
     self.provider
@@ -302,19 +248,15 @@ TestCase subclass: RevocationTest
       }
     srv := self server
     self assert: (srv metadata at: #revocation_endpoint_auth_methods_advertised) equals: true
-    got := TokenRevocation
-      revoke: srv
-      client: self confidentialClient
-      token: self tokens
+    got := TokenRevocation revoke: srv client: self confidentialClient token: self tokens
     self assert: got isOk
     expected := "Basic " ++ "client-1:secret-1" asBase64
     self assert: (self lastHeaders at: "authorization") equals: expected
     self deny: (self lastForm includesKey: "client_secret")
 
   testPresetOverrideCountsAsAdvertised =>
-    self.provider discoveryOverrides: #{
-      "token_endpoint_auth_methods_supported" => #("client_secret_post")
-    }
+    self.provider
+      discoveryOverrides: #{"token_endpoint_auth_methods_supported" => #("client_secret_post")}
     srv := (OAuthServer
       fromDiscovery: self.provider issuer
       preset: #{
@@ -342,9 +284,8 @@ TestCase subclass: RevocationTest
     self deny: ((srv2 metadata at: #extra_fields) includesKey: marker)
 
   testWorkerServerRecordsAbsentRevocationMethods =>
-    self.provider discoveryOverrides: #{
-      "token_endpoint_auth_methods_supported" => #("client_secret_post")
-    }
+    self.provider
+      discoveryOverrides: #{"token_endpoint_auth_methods_supported" => #("client_secret_post")}
     worker := (ProviderWorker
       issuer: self.provider issuer
       preset: #{}
@@ -358,8 +299,14 @@ TestCase subclass: RevocationTest
     // No advertised flag (a server built by hand): the revocation field,
     // when present, still wins over the token endpoint's methods.
     srv := self server
-    meta := ((srv metadata removeKey: #revocation_endpoint_auth_methods_advertised) at: #revocation_endpoint_auth_methods_supported put: #("client_secret_post")) at: #token_endpoint_auth_methods_supported put: #("client_secret_basic")
-    self assert: (TokenRevocation authMethodsOf: (srv withMetadata: meta)) equals: #("client_secret_post")
+    meta := ((srv metadata removeKey: #revocation_endpoint_auth_methods_advertised)
+      at: #revocation_endpoint_auth_methods_supported
+      put: #("client_secret_post"))
+      at: #token_endpoint_auth_methods_supported
+      put: #("client_secret_basic")
+    self
+      assert: (TokenRevocation authMethodsOf: (srv withMetadata: meta))
+      equals: #("client_secret_post")
 
   testBasicCredentialsAreFormEncoded =>
     header := TokenRevocation basic: "id:1" secret: "s p"
@@ -369,23 +316,11 @@ TestCase subclass: RevocationTest
   // ===== Responses =====
   testAny200IsSuccess =>
     self assert: (self revoke: self tokens) isOk
-    self.provider
-      respond: "/revoke"
-      status: 200
-      body: ""
-      contentType: "text/plain"
+    self.provider respond: "/revoke" status: 200 body: "" contentType: "text/plain"
     self assert: (self revoke: self tokens) isOk
-    self.provider
-      respond: "/revoke"
-      status: 200
-      body: "revoked, thanks"
-      contentType: "text/plain"
+    self.provider respond: "/revoke" status: 200 body: "revoked, thanks" contentType: "text/plain"
     self assert: (self revoke: self tokens) isOk
-    self.provider
-      respond: "/revoke"
-      status: 200
-      body: "\{}"
-      contentType: "application/json"
+    self.provider respond: "/revoke" status: 200 body: "\{}" contentType: "application/json"
     self assert: (self revoke: self tokens) isOk
 
   testUnsupportedTokenType =>
@@ -402,11 +337,7 @@ TestCase subclass: RevocationTest
     self assert: err description equals: "this server does not revoke access tokens"
 
   testNonJsonErrorIsTransportWithStatus =>
-    self.provider
-      respond: "/revoke"
-      status: 503
-      body: "try later"
-      contentType: "text/plain"
+    self.provider respond: "/revoke" status: 503 body: "try later" contentType: "text/plain"
     err := (self revoke: self tokens) error
     self assert: err code equals: "transport"
     self assert: err status equals: 503
@@ -423,25 +354,21 @@ TestCase subclass: RevocationTest
     self.provider discoveryOverrides: #{"revocation_endpoint" => nil}
     srv := self server
     self assert: srv revocationEndpoint equals: nil
-    got := TokenRevocation
-      revoke: srv
-      client: self publicClient
-      token: self tokens
+    got := TokenRevocation revoke: srv client: self publicClient token: self tokens
     self assert: got error code equals: "config"
 
   testPlainHttpEndpointIsRefused =>
     srv := self server withRevocationEndpoint: "http://example.test/revoke"
-    got := TokenRevocation
-      revoke: srv
-      client: self publicClient
-      token: self tokens
+    got := TokenRevocation revoke: srv client: self publicClient token: self tokens
     self assert: got error code equals: "insecure_endpoint"
     self deny: (got error printString includesSubstring: "rt-1")
     self assert: (TokenRevocation checkEndpoint: "https://example.test/revoke") equals: nil
     // Plain HTTP to loopback passes only because FixtureProvider start set
     // the test-only flag (the rule is the shim's check_https/2).
     self assert: (TokenRevocation checkEndpoint: "http://[::1]:8080/revoke") equals: nil
-    self assert: (TokenRevocation checkEndpoint: "ftp://example.test/revoke") code equals: "insecure_endpoint"
+    self
+      assert: (TokenRevocation checkEndpoint: "ftp://example.test/revoke") code
+      equals: "insecure_endpoint"
 
   testPresetPlainHttpEndpointIsRefused =>
     // The preset's absolute endpoint applies (its #issuer is the discovered
@@ -455,10 +382,7 @@ TestCase subclass: RevocationTest
       }
       options: #{#allowUnsafeHttp => true}) unwrap
     self assert: srv revocationEndpoint equals: "http://example.test/revoke"
-    got := TokenRevocation
-      revoke: srv
-      client: self publicClient
-      token: self tokens
+    got := TokenRevocation revoke: srv client: self publicClient token: self tokens
     self assert: got error code equals: "insecure_endpoint"
     self deny: (got error printString includesSubstring: "rt-1")
 
@@ -472,27 +396,15 @@ TestCase subclass: RevocationTest
       options: #{#allowUnsafeHttp => true}) unwrap
     self assert: srv revocationEndpoint equals: "{self.provider issuer}/revoke"
     restore := [
-      Erlang application
-        set_env: #beamtalk_oauth
-        with: #allow_unsafe_http_for_tests
-        with: true
+      Erlang application set_env: #beamtalk_oauth with: #allow_unsafe_http_for_tests with: true
     ]
-    Erlang application
-      set_env: #beamtalk_oauth
-      with: #allow_unsafe_http_for_tests
-      with: false
+    Erlang application set_env: #beamtalk_oauth with: #allow_unsafe_http_for_tests with: false
     [
-      got := TokenRevocation
-        revoke: srv
-        client: self publicClient
-        token: self tokens
+      got := TokenRevocation revoke: srv client: self publicClient token: self tokens
       self assert: got error code equals: "insecure_endpoint"
       self assert: (self.provider hits: "/revoke") equals: 0
     ] ensure: restore
-    again := TokenRevocation
-      revoke: srv
-      client: self publicClient
-      token: self tokens
+    again := TokenRevocation revoke: srv client: self publicClient token: self tokens
     self assert: again isOk
     self assert: (self.provider hits: "/revoke") equals: 1
 
@@ -512,9 +424,8 @@ TestCase subclass: RevocationTest
     self deny: (err asJson printString includesSubstring: "rt-1")
 
   testErrorsNeverCarryEncodedTokenOrSecret =>
-    self.provider discoveryOverrides: #{
-      "revocation_endpoint_auth_methods_supported" => #("client_secret_post")
-    }
+    self.provider
+      discoveryOverrides: #{"revocation_endpoint_auth_methods_supported" => #("client_secret_post")}
     self.provider
       fail: "/revoke"
       status: 400
@@ -545,16 +456,11 @@ TestCase subclass: RevocationTest
     self deny: (got error printString includesSubstring: "secret-xyz")
 
   testTransportErrorNeverCarriesTheToken =>
-    srv := HTTPServer start: 0 handler: [:req |
-      HTTPResponse new: #{#status => 404}
-    ]
+    srv := HTTPServer start: 0 handler: [:req | HTTPResponse new: #{#status => 404}]
     port := srv port
     srv stop
     closed := self server withRevocationEndpoint: "http://127.0.0.1:{port}/revoke?x=rt-1"
-    err := (TokenRevocation
-      revoke: closed
-      client: self publicClient
-      token: self tokens) error
+    err := (TokenRevocation revoke: closed client: self publicClient token: self tokens) error
     self assert: err code equals: "transport"
     self deny: (err printString includesSubstring: "rt-1")
     self deny: (err asJson printString includesSubstring: "rt-1")

@@ -16,7 +16,9 @@ TestCase subclass: OAuthErrorTest
     self assert: OAuthError sessionMismatch code equals: "session_mismatch"
     self assert: OAuthError callbackTimeout code equals: "callback_timeout"
     self assert: OAuthError sessionStoreFull code equals: "session_store_full"
-    self assert: (OAuthError callbackTimeoutRefusing: 0) description equals: OAuthError callbackTimeout description
+    self
+      assert: (OAuthError callbackTimeoutRefusing: 0) description
+      equals: OAuthError callbackTimeout description
     refused := OAuthError callbackTimeoutRefusing: 3
     self assert: refused code equals: "callback_timeout"
     self assert: refused detail equals: 3
@@ -28,16 +30,16 @@ TestCase subclass: OAuthErrorTest
     self assert: e status equals: nil
 
   testHttpErrorWithProviderCode =>
-    body := (#{} at: (self bin: "error") put: (self bin: "invalid_grant")) at: (self bin: "error_description") put: (self bin: "code expired")
+    body := (#{} at: (self bin: "error") put: (self bin: "invalid_grant"))
+      at: (self bin: "error_description")
+      put: (self bin: "code expired")
     e := OAuthError fromOidcc: {#http_error, 400, body}
     self assert: e code equals: "invalid_grant"
     self assert: e status equals: 400
     self assert: e description equals: "code expired"
 
   testHttpErrorWithStringKeys =>
-    e := OAuthError fromOidcc: {#http_error, 401, #{
-      "error" => "invalid_client"
-    }}
+    e := OAuthError fromOidcc: {#http_error, 401, #{"error" => "invalid_client"}}
     self assert: e code equals: "invalid_client"
     self assert: e status equals: 401
     self assert: e description equals: ""
@@ -49,7 +51,9 @@ TestCase subclass: OAuthErrorTest
 
   testAtomReason =>
     self assert: (OAuthError fromOidcc: #token_expired) code equals: "token_expired"
-    self assert: (OAuthError fromOidcc: #no_supported_auth_method) code equals: "no_supported_auth_method"
+    self
+      assert: (OAuthError fromOidcc: #no_supported_auth_method) code
+      equals: "no_supported_auth_method"
 
   testTupleReason =>
     claims := #{} at: (self bin: "sub") put: (self bin: "1234")
@@ -68,32 +72,34 @@ TestCase subclass: OAuthErrorTest
     e := OAuthError fromOidcc: {#http_client, self bin: "Could not open connection (econnrefused)"}
     self assert: e code equals: "transport"
     self assert: e description equals: "Could not open connection (econnrefused)"
-    self assert: (OAuthError fromOidcc: {#http_client, #streaming_request_body}) description equals: "streaming_request_body"
+    self
+      assert: (OAuthError fromOidcc: {#http_client, #streaming_request_body}) description
+      equals: "streaming_request_body"
 
   testDeadlineExceededIsTransport =>
-    #(#deadline_exceeded, {#error, #deadline_exceeded})
-      do: [:reason |
-        e := OAuthError fromOidcc: reason
-        self assert: e code equals: "transport"
-        self assert: (e description includesSubstring: "deadline exceeded")
-      ]
+    #(#deadline_exceeded, {#error, #deadline_exceeded}) do: [:reason |
+      e := OAuthError fromOidcc: reason
+      self assert: e code equals: "transport"
+      self assert: (e description includesSubstring: "deadline exceeded")
+    ]
 
   testInsecureEndpointNamesField =>
-    e := OAuthError fromOidcc: {#insecure_endpoint, #token_endpoint, self bin: "http://a.test/token"}
+    e := OAuthError
+      fromOidcc: {#insecure_endpoint, #token_endpoint, self bin: "http://a.test/token"}
     self assert: e code equals: "insecure_endpoint"
     self assert: e description equals: "token_endpoint must be https: http://a.test/token"
 
   testFfiErrorIsUnwrapped =>
     // An FFI {error, R} arrives as an Exception whose reason is R.
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
-    failed := Erlang oauth_oidcc check_https: #{
-      #issuer => "http://a.test"
-    } with: false
+    failed := Erlang oauth_oidcc check_https: #{#issuer => "http://a.test"} with: false
     self assert: (failed error isKindOf: Exception)
     self assert: (OAuthError fromOidcc: failed error) code equals: "insecure_endpoint"
 
   testDetailRedactsClaimsMap =>
-    claims := (#{} at: (self bin: "sub") put: (self bin: "1234")) at: (self bin: "email") put: (self bin: "alice@example.com")
+    claims := (#{} at: (self bin: "sub") put: (self bin: "1234"))
+      at: (self bin: "email")
+      put: (self bin: "alice@example.com")
     e := OAuthError fromOidcc: {#missing_claim, {self bin: "aud", self bin: "app"}, claims}
     self assert: (e detail at: 1) equals: #missing_claim
     self assert: (e detail at: 3) equals: "[redacted]"
@@ -109,7 +115,9 @@ TestCase subclass: OAuthErrorTest
     self assert: (e detail at: 2) equals: "[redacted]"
 
   testDetailRedactsSecretNamedMembers =>
-    body := (#{} at: (self bin: "access_token") put: (self bin: "short")) at: (self bin: "token_type") put: (self bin: "bearer")
+    body := (#{} at: (self bin: "access_token") put: (self bin: "short"))
+      at: (self bin: "token_type")
+      put: (self bin: "bearer")
     e := OAuthError fromOidcc: {#http_error, 200, body}
     redactedBody := e detail at: 3
     self assert: (redactedBody at: (self bin: "access_token")) equals: "[redacted]"
@@ -139,7 +147,8 @@ TestCase subclass: OAuthErrorTest
     self assert: (e detail at: 2) equals: "[redacted]"
 
   testDetailRedactsEmbeddedJwt =>
-    e := OAuthError fromOidcc: {#bad, self bin: "token was eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiIxIn0 rejected"}
+    e := OAuthError
+      fromOidcc: {#bad, self bin: "token was eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiIxIn0 rejected"}
     self assert: (e detail at: 2) equals: "[redacted]"
 
   testDetailRedactsCallbackUrl =>
@@ -147,7 +156,8 @@ TestCase subclass: OAuthErrorTest
     self assert: (e detail at: 2) equals: "[redacted]"
 
   testDetailRedactsSecretRecords =>
-    e := OAuthError fromOidcc: {#bad, {#oidcc_token, 1, 2, 3}, {#oidcc_client_context, #x}, {#jose_jwk, #y}}
+    e := OAuthError
+      fromOidcc: {#bad, {#oidcc_token, 1, 2, 3}, {#oidcc_client_context, #x}, {#jose_jwk, #y}}
     self assert: (e detail at: 2) equals: "[redacted]"
     self assert: (e detail at: 3) equals: "[redacted]"
     self assert: (e detail at: 4) equals: "[redacted]"
@@ -183,9 +193,7 @@ TestCase subclass: OAuthErrorTest
       }
     body := (Json parse: json) unwrap
     self assert: (body isKindOf: Dictionary)
-    (body isKindOf: Dictionary) ifTrue: [
-      self assert: ((body at: "token") isKindOf: String)
-    ]
+    (body isKindOf: Dictionary) ifTrue: [self assert: ((body at: "token") isKindOf: String)]
     scrubbed := OAuthError scrub: body secrets: #("rt-1")
     self deny: (scrubbed printString includesSubstring: "rt-1")
     self assert: (scrubbed at: "error") equals: "invalid_request"

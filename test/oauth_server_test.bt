@@ -21,10 +21,7 @@ TestCase subclass: OAuthServerTest
   unsafe -> Dictionary => #{#allowUnsafeHttp => true}
 
   discover: preset :: Dictionary -> Result(OAuthServer, OAuthError) =>
-    OAuthServer
-      fromDiscovery: self provider issuer
-      preset: preset
-      options: self unsafe
+    OAuthServer fromDiscovery: self provider issuer preset: preset options: self unsafe
 
   testDiscoverySucceeds =>
     server := self assertOk: (self discover: #{})
@@ -56,9 +53,8 @@ TestCase subclass: OAuthServerTest
     self assert: server preset equals: preset
 
   testDiscoveryRevocationWinsOverPreset =>
-    server := self assertOk: (self discover: #{
-      #revocationEndpoint => "https://example.test/revoke"
-    })
+    server := self
+      assertOk: (self discover: #{#revocationEndpoint => "https://example.test/revoke"})
     self assert: server revocationEndpoint equals: "{self provider issuer}/revoke"
 
   testGitlabOverrideIsApplied =>
@@ -135,10 +131,8 @@ TestCase subclass: OAuthServerTest
 
   testPathWithoutLeadingSlashIsIgnored =>
     server := self
-      assertOk: (self discover: #{
-        #issuer => "https://example.test",
-        #tokenInfoPath => "@evil.test/info"
-      })
+      assertOk: (self
+        discover: #{#issuer => "https://example.test", #tokenInfoPath => "@evil.test/info"})
     self assert: server tokenInfoEndpoint equals: nil
 
   testNonHttpsIssuerIsInsecure =>
@@ -152,23 +146,15 @@ TestCase subclass: OAuthServerTest
     self assert: result error code equals: "insecure_endpoint"
 
   testUnsafeHttpIsLoopbackOnly =>
-    result := OAuthServer
-      fromDiscovery: "http://example.com"
-      preset: #{}
-      options: self unsafe
+    result := OAuthServer fromDiscovery: "http://example.com" preset: #{} options: self unsafe
     self assert: result error code equals: "insecure_endpoint"
 
   testTransportFailure =>
     // A port nothing listens on: the connection is refused.
-    srv := HTTPServer start: 0 handler: [:req |
-      HTTPResponse new: #{#status => 404}
-    ]
+    srv := HTTPServer start: 0 handler: [:req | HTTPResponse new: #{#status => 404}]
     port := srv port
     srv stop
-    result := OAuthServer
-      fromDiscovery: "http://127.0.0.1:{port}"
-      preset: #{}
-      options: self unsafe
+    result := OAuthServer fromDiscovery: "http://127.0.0.1:{port}" preset: #{} options: self unsafe
     self assert: result isError
     self assert: result error code equals: "transport"
     self assert: (result error description includesSubstring: "Could not open connection")

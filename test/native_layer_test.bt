@@ -28,14 +28,10 @@ TestCase subclass: NativeLayerTest
       options: #{#allowUnsafeHttp => true}) unwrap
 
   // The fixture is plain HTTP on loopback: the test-only opt-in.
-  adapterConfig -> Dictionary =>
-    #{#client => HTTPClient, #allow_unsafe_http => true}
+  adapterConfig -> Dictionary => #{#client => HTTPClient, #allow_unsafe_http => true}
 
   confidential -> Dictionary =>
-    #{
-      #client_id => FixtureProvider clientId,
-      #client_secret => FixtureProvider clientSecret
-    }
+    #{#client_id => FixtureProvider clientId, #client_secret => FixtureProvider clientSecret}
 
   codeParams -> Dictionary =>
     #{
@@ -47,10 +43,7 @@ TestCase subclass: NativeLayerTest
     }
 
   retrieve: client :: Dictionary -> Result =>
-    Erlang oauth_oidcc
-      retrieve_token: self server context
-      with: client
-      with: self codeParams
+    Erlang oauth_oidcc retrieve_token: self server context with: client with: self codeParams
 
   // ===== Adapter =====
   testAdapterAnswersHttpcShape =>
@@ -64,19 +57,12 @@ TestCase subclass: NativeLayerTest
     {statusLine, headers, body} := self assertOk: got
     self assert: (statusLine at: 2) equals: 200
     // Header names are charlists, as httpc answers them.
-    names := headers collect: [:h |
-      (Erlang erlang list_to_binary: (h at: 1)) asStringUnchecked
-    ]
+    names := headers collect: [:h | (Erlang erlang list_to_binary: (h at: 1)) asStringUnchecked]
     self assert: (names includes: "content-type")
     self assert: (body asStringUnchecked includesSubstring: "token_endpoint")
 
   adapterGet: url :: String config: cfg :: Dictionary -> Result =>
-    Erlang oauth_http_adapter
-      request: #get
-      with: {self bin: url, #()}
-      with: #()
-      with: #()
-      with: cfg
+    Erlang oauth_http_adapter request: #get with: {self bin: url, #()} with: #() with: #() with: cfg
 
   testAdapterRefusesPlainHttp =>
     // oidcc accepts a plain-HTTP jwks_uri; the adapter does not. Refused
@@ -92,14 +78,17 @@ TestCase subclass: NativeLayerTest
     self assert: (self.provider hits: "/jwks") equals: 1
 
   testAdapterErrorCarriesNoRequest =>
-    srv := HTTPServer start: 0 handler: [:req |
-      HTTPResponse new: #{#status => 404}
-    ]
+    srv := HTTPServer start: 0 handler: [:req | HTTPResponse new: #{#status => 404}]
     port := srv port
     srv stop
     url := self bin: "http://127.0.0.1:{port}/token"
     headers := #({self bin: "authorization", self bin: "Basic c2VjcmV0LXNlY3JldA=="})
-    request := {url, headers, self bin: "application/x-www-form-urlencoded", self bin: "code=abc123&code_verifier=xyz"}
+    request := {
+      url,
+      headers,
+      self bin: "application/x-www-form-urlencoded",
+      self bin: "code=abc123&code_verifier=xyz"
+    }
     got := Erlang oauth_http_adapter
       request: #post
       with: request
@@ -109,9 +98,7 @@ TestCase subclass: NativeLayerTest
     self assert: got isError
     reason := got error reason
     self assert: (reason isKindOf: Tuple)
-    (reason isKindOf: Tuple) ifTrue: [
-      self assert: (reason at: 1) equals: #http_client
-    ]
+    (reason isKindOf: Tuple) ifTrue: [self assert: (reason at: 1) equals: #http_client]
     text := reason printString
     self deny: (text includesSubstring: "c2VjcmV0")
     self deny: (text includesSubstring: "abc123")
@@ -162,10 +149,7 @@ TestCase subclass: NativeLayerTest
   // ===== Shim =====
   testRetrieveRefusesBadInput =>
     params := self codeParams
-    noProvider := Erlang oauth_oidcc
-      retrieve_token: nil
-      with: self confidential
-      with: params
+    noProvider := Erlang oauth_oidcc retrieve_token: nil with: self confidential with: params
     self assert: noProvider error reason equals: #invalid_provider
     ctx := self server context
     noCode := Erlang oauth_oidcc
@@ -188,10 +172,7 @@ TestCase subclass: NativeLayerTest
     }
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     self assert: (Erlang oauth_oidcc check_https: ok with: false) isOk
-    bad := #{
-      #issuer => "https://a.test",
-      #token_endpoint => "http://a.test/token"
-    }
+    bad := #{#issuer => "https://a.test", #token_endpoint => "http://a.test/token"}
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     checked := Erlang oauth_oidcc check_https: bad with: false
     self assert: checked isError
@@ -216,9 +197,7 @@ TestCase subclass: NativeLayerTest
     self assert: (Erlang oauth_oidcc check_https: metadata with: true) isOk
 
   testHttpsCheckCoversAliases =>
-    endpoints := #{
-      #mtls_endpoint_aliases => #{#token_endpoint => "http://a.test/token"}
-    }
+    endpoints := #{#mtls_endpoint_aliases => #{#token_endpoint => "http://a.test/token"}}
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     checked := Erlang oauth_oidcc check_https: endpoints with: false
     self assert: (OAuthError fromOidcc: checked error) code equals: "insecure_endpoint"
@@ -253,7 +232,9 @@ TestCase subclass: NativeLayerTest
     self assert: (check value: "http://claims.test/b" value: true) isError
     // Credentials in the URL stay out of the error.
     secretUrl := check value: "http://u:pw@claims.test/b?access_token=t#f" value: false
-    self assert: (OAuthError fromOidcc: secretUrl error) description equals: "claim_source must be https: http://claims.test/b"
+    self
+      assert: (OAuthError fromOidcc: secretUrl error) description
+      equals: "claim_source must be https: http://claims.test/b"
     // Not a URL, or not text: refused.
     self assert: (check value: "mailto:x@y.test" value: false) isError
     self assert: (check value: "/relative" value: false) isError
@@ -262,9 +243,8 @@ TestCase subclass: NativeLayerTest
     // `_claim_names`, and a source that carries an aggregated JWT.
     noNames := Erlang json
       decode: (self
-        bin: (Json generate: #{
-          "_claim_sources" => #{"b" => #{"endpoint" => "http://claims.test/b"}}
-        }))
+        bin: (Json
+          generate: #{"_claim_sources" => #{"b" => #{"endpoint" => "http://claims.test/b"}}}))
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     self assert: (Erlang oauth_oidcc check_claim_sources: noNames with: false) isOk
     both := Erlang json
@@ -273,27 +253,19 @@ TestCase subclass: NativeLayerTest
           generate: #{
             "_claim_names" => #{"c" => "b"},
             "_claim_sources" => #{
-              "b" => #{
-                "JWT" => "e30.e30.sig",
-                "endpoint" => "http://claims.test/b"
-              }
+              "b" => #{"JWT" => "e30.e30.sig", "endpoint" => "http://claims.test/b"}
             }
           }))
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     self assert: (Erlang oauth_oidcc check_claim_sources: both with: false) isOk
     // No sources, or claims that are not a map: nothing to check.
-    noSources := Erlang json decode: (self bin: (Json generate: #{
-      "sub" => "u"
-    }))
+    noSources := Erlang json decode: (self bin: (Json generate: #{"sub" => "u"}))
     @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     self assert: (Erlang oauth_oidcc check_claim_sources: noSources with: false) isOk
     self assert: (Erlang oauth_oidcc check_claim_sources: #(1, 2) with: false) isOk
 
   testClockSkewIsSet =>
-    skew := Erlang application
-      get_env: #oidcc
-      with: #max_clock_skew
-      with: nil
+    skew := Erlang application get_env: #oidcc with: #max_clock_skew with: nil
     self assert: skew equals: 60
 
   // ===== Fixture provider through oidcc =====
@@ -374,25 +346,12 @@ TestCase subclass: NativeLayerTest
     self assert: resp status equals: 200
     claims := (Json parse: resp body asStringUnchecked) unwrap
     self assert: (claims isKindOf: Dictionary)
-    (claims isKindOf: Dictionary) ifTrue: [
-      self assert: (claims at: "sub") equals: "user-1"
-    ]
+    (claims isKindOf: Dictionary) ifTrue: [self assert: (claims at: "sub") equals: "user-1"]
 
   // ===== httpc guard =====
   testGuardCountsCalls =>
     // The guard's counter, on a function nothing else here calls.
-    HttpcGuard
-      count: #string
-      function: #casefold
-      arity: 1
-    before := HttpcGuard
-      callsTo: #string
-      function: #casefold
-      arity: 1
+    HttpcGuard count: #string function: #casefold arity: 1
+    before := HttpcGuard callsTo: #string function: #casefold arity: 1
     Erlang string casefold: "ABC"
-    self
-      assert: (HttpcGuard
-        callsTo: #string
-        function: #casefold
-        arity: 1)
-      equals: before + 1
+    self assert: (HttpcGuard callsTo: #string function: #casefold arity: 1) equals: before + 1
