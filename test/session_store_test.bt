@@ -13,7 +13,8 @@ TestCase subclass: SessionStoreTest
     self
 
   /// A store whose clock reads the `clock` actor and whose TTL is 1000 ms.
-  storeWith: clock => SessionStore spawnWith: #{#ttl => 1000, #now => [clock time]}
+  storeWith: clock =>
+    SessionStore spawnWith: #{#ttl => 1000, #now => [clock time]}
 
   /// `storeWith:`, plus the spawn options in `options`.
   storeWith: clock options: options =>
@@ -26,7 +27,8 @@ TestCase subclass: SessionStoreTest
     OAuthSession newSessionFor: server client: reg
 
   /// `term` as `~p` prints it, flattened to a String.
-  render: term => Erlang unicode characters_to_binary: (Erlang io_lib format: "~p" with: #(term))
+  render: term =>
+    Erlang unicode characters_to_binary: (Erlang io_lib format: "~p" with: #(term))
 
   // === create:boundTo: ===
   testCreateStoresSession =>
@@ -218,12 +220,16 @@ TestCase subclass: SessionStoreTest
     self
       assert: (store peek: self.session state boundTo: Secrets generate) error code
       equals: "session_mismatch"
-    self assert: store size equals: 1
+    self
+      assert: store size
+      equals: 1
     clock time: 1000
     self
       assert: (store peek: self.session state boundTo: self.binding) error code
       equals: "expired_session"
-    self assert: store size equals: 1
+    self
+      assert: store size
+      equals: 1
 
   testPeekWithEmptyBindingRaises =>
     store := SessionStore spawn
@@ -259,7 +265,9 @@ TestCase subclass: SessionStoreTest
     // within the grace, so it is kept and reported as expired.
     self assert: store size equals: 2
     out := store consume: self.session state boundTo: self.binding
-    self assert: out error code equals: "reused_state"
+    self
+      assert: out error code
+      equals: "reused_state"
     self
       assert: (store consume: late state boundTo: self.binding) error code
       equals: "expired_session"
@@ -329,8 +337,12 @@ TestCase subclass: SessionStoreTest
     extra := self otherSession
     out := store create: extra boundTo: self.binding
     self assert: out isError
-    self assert: out error code equals: "session_store_full"
-    self assert: store size equals: 2
+    self
+      assert: out error code
+      equals: "session_store_full"
+    self
+      assert: store size
+      equals: 2
     // Nothing was stored for the refused login.
     self
       assert: (store consume: extra state boundTo: self.binding) error code
@@ -396,7 +408,9 @@ TestCase subclass: SessionStoreTest
       equals: "session_store_full"
     // The oldest session expires at 0 + ttl: refused without a sweep until
     // then.
-    self assert: (store fieldAt: #fullUntil) values asList equals: #(1000)
+    self
+      assert: (store fieldAt: #fullUntil) values asList
+      equals: #(1000)
     clock time: 999
     self
       assert: (store create: self otherSession boundTo: self.binding) error code
@@ -502,16 +516,10 @@ TestCase subclass: SessionStoreTest
   testSecretSelectorsCoverEverySecretMessage =>
     secret := SessionStore secretSelectors
     #(
-      #create:boundTo:,
-      #restore:boundTo:,
-      #consume:boundTo:,
-      #peek:boundTo:,
-      #issueTicket:forState:,
-      #redeemTicket:forState:
+      #create:boundTo:, #restore:boundTo:, #consume:boundTo:, #peek:boundTo:,
+      #issueTicket:forState:, #redeemTicket:forState:
     )
-      do: [:sel |
-        self assert: (secret includes: sel)
-      ]
+      do: [:sel | self assert: (secret includes: sel)]
 
   // BT-4567: with `sys:log` on, the formatted status (the part OTP passes
   // through format_status/1) redacts the arguments and replies of the
@@ -548,7 +556,9 @@ TestCase subclass: SessionStoreTest
     taken := (store consume: self.session state boundTo: self.binding) unwrap
     clock time: 1400
     self assert: (store restore: taken boundTo: self.binding) isOk
-    self assert: store size equals: 1
+    self
+      assert: store size
+      equals: 1
     // Still bound: another binding burns it.
     self
       assert: (store consume: self.session state boundTo: Secrets generate) error code
@@ -616,7 +626,9 @@ TestCase subclass: SessionStoreTest
     self
       assert: (store restore: taken boundTo: self.binding) error code
       equals: "session_store_full"
-    self assert: store size equals: 1
+    self
+      assert: store size
+      equals: 1
 
   testRestoreOfAStoredStateRaises =>
     store := SessionStore spawn

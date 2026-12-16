@@ -25,18 +25,21 @@ TestCase subclass: RevocationTest
     (OAuthServer
       fromDiscovery: self.provider issuer
       preset: #{}
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
 
   publicClient -> ClientRegistration =>
     (ClientRegistration
       forClient: FixtureProvider clientId
-      redirect: "http://127.0.0.1:50278/callback") unwrap
+      redirect: "http://127.0.0.1:50278/callback"
+    ) unwrap
 
   confidentialClient -> ClientRegistration =>
     (ClientRegistration
       forClient: FixtureProvider clientId
       secret: FixtureProvider clientSecret
-      redirect: "http://127.0.0.1:50278/callback") unwrap
+      redirect: "http://127.0.0.1:50278/callback"
+    ) unwrap
 
   tokens -> TokenSet =>
     TokenSet new: #{#accessToken => "at-1", #refreshToken => "rt-1", #expiresIn => 3600}
@@ -46,7 +49,8 @@ TestCase subclass: RevocationTest
 
   lastForm -> Dictionary => (self.provider lastRequestTo: "/revoke") at: #form
 
-  lastHeaders -> Dictionary => (self.provider lastRequestTo: "/revoke") at: #headers
+  lastHeaders -> Dictionary =>
+    (self.provider lastRequestTo: "/revoke") at: #headers
 
   // ===== Form fields and hints =====
   testTokenSetRevokesRefreshToken =>
@@ -54,11 +58,15 @@ TestCase subclass: RevocationTest
     self assert: got isOk
     self assert: got value equals: nil
     record := self.provider lastRequestTo: "/revoke"
-    self assert: (record at: #method) equals: "POST"
+    self
+      assert: (record at: #method)
+      equals: "POST"
     self
       assert: self lastForm
       equals: #{"token" => "rt-1", "token_type_hint" => "refresh_token", "client_id" => "client-1"}
-    self assert: (self lastHeaders at: "content-type") equals: "application/x-www-form-urlencoded"
+    self
+      assert: (self lastHeaders at: "content-type")
+      equals: "application/x-www-form-urlencoded"
 
   testTokenSetWithoutRefreshRevokesAccessToken =>
     got := self revoke: (TokenSet new: #{#accessToken => "at-1"})
@@ -140,8 +148,9 @@ TestCase subclass: RevocationTest
     self assert: self lastForm equals: #{"token" => "rt-1", "token_type_hint" => "refresh_token"}
 
   testConfidentialClientUsesPostWhenBasicNotAdvertised =>
-    self.provider
-      discoveryOverrides: #{"revocation_endpoint_auth_methods_supported" => #("client_secret_post")}
+    self.provider discoveryOverrides: #{
+      "revocation_endpoint_auth_methods_supported" => #("client_secret_post")
+    }
     got := TokenRevocation revoke: self server client: self confidentialClient token: self tokens
     self assert: got isOk
     self deny: (self lastHeaders includesKey: "authorization")
@@ -149,8 +158,9 @@ TestCase subclass: RevocationTest
     self assert: (self lastForm at: "client_secret") equals: "secret-1"
 
   testConfidentialClientWithoutSecretMethodIsConfigError =>
-    self.provider
-      discoveryOverrides: #{"revocation_endpoint_auth_methods_supported" => #("private_key_jwt")}
+    self.provider discoveryOverrides: #{
+      "revocation_endpoint_auth_methods_supported" => #("private_key_jwt")
+    }
     got := TokenRevocation revoke: self server client: self confidentialClient token: self tokens
     self assert: got error code equals: "config"
     self assert: (self.provider lastRequestTo: "/revoke") equals: nil
@@ -158,14 +168,17 @@ TestCase subclass: RevocationTest
 
   testEmptyAuthMethodsMeanBasic =>
     srv := self server
-    bare := srv
-      withMetadata: ((srv metadata removeKey: #revocation_endpoint_auth_methods_supported)
-        removeKey: #token_endpoint_auth_methods_supported)
-    self assert: (TokenRevocation authMethodFor: bare) equals: "client_secret_basic"
+    bare := srv withMetadata: ((srv metadata removeKey: #revocation_endpoint_auth_methods_supported)
+      removeKey: #token_endpoint_auth_methods_supported
+    )
     self
-      assert: (TokenRevocation
-        authMethodFor: (srv
-          withMetadata: (bare metadata at: #revocation_endpoint_auth_methods_supported put: #())))
+      assert: (TokenRevocation authMethodFor: bare)
+      equals: "client_secret_basic"
+    self
+      assert: (TokenRevocation authMethodFor: (srv
+        withMetadata: (bare metadata at: #revocation_endpoint_auth_methods_supported put: #())
+      )
+      )
       equals: "client_secret_basic"
 
   testFallsBackToTokenEndpointAuthMethods =>
@@ -180,7 +193,8 @@ TestCase subclass: RevocationTest
     self assert: got isOk
     self assert: (self lastForm at: "client_secret") equals: "secret-1"
     basic := (srv
-      withMetadata: (meta at: #token_endpoint_auth_methods_supported put: #("client_secret_basic")))
+      withMetadata: (meta at: #token_endpoint_auth_methods_supported put: #("client_secret_basic"))
+    )
     self assert: (TokenRevocation authMethodsOf: basic) equals: #("client_secret_basic")
 
   // ===== Revocation auth methods from discovery (BT-4590) =====
@@ -188,8 +202,9 @@ TestCase subclass: RevocationTest
     // oidcc fills the absent revocation field with client_secret_basic;
     // the provider only takes client_secret_post, so that default must
     // not win over the token endpoint's methods.
-    self.provider
-      discoveryOverrides: #{"token_endpoint_auth_methods_supported" => #("client_secret_post")}
+    self.provider discoveryOverrides: #{
+      "token_endpoint_auth_methods_supported" => #("client_secret_post")
+    }
     srv := self server
     self assert: (srv metadata at: #revocation_endpoint_auth_methods_advertised) equals: false
     self assert: (TokenRevocation authMethodsOf: srv) equals: #("client_secret_post")
@@ -202,8 +217,9 @@ TestCase subclass: RevocationTest
   testAbsentRevocationMethodsWithNoSecretTokenMethodIsConfigError =>
     // Strict fallback: no Basic guess when the token endpoint names
     // neither secret method.
-    self.provider
-      discoveryOverrides: #{"token_endpoint_auth_methods_supported" => #("private_key_jwt")}
+    self.provider discoveryOverrides: #{
+      "token_endpoint_auth_methods_supported" => #("private_key_jwt")
+    }
     got := TokenRevocation revoke: self server client: self confidentialClient token: self tokens
     self assert: got error code equals: "config"
     self assert: (self.provider lastRequestTo: "/revoke") equals: nil
@@ -241,11 +257,10 @@ TestCase subclass: RevocationTest
   bin: text :: String -> Binary => Binary fromIolist: #(text)
 
   testAdvertisedRevocationMethodsWinOverTokenMethods =>
-    self.provider
-      discoveryOverrides: #{
-        "revocation_endpoint_auth_methods_supported" => #("client_secret_basic"),
-        "token_endpoint_auth_methods_supported" => #("client_secret_post")
-      }
+    self.provider discoveryOverrides: #{
+      "revocation_endpoint_auth_methods_supported" => #("client_secret_basic"),
+      "token_endpoint_auth_methods_supported" => #("client_secret_post")
+    }
     srv := self server
     self assert: (srv metadata at: #revocation_endpoint_auth_methods_advertised) equals: true
     got := TokenRevocation revoke: srv client: self confidentialClient token: self tokens
@@ -255,8 +270,9 @@ TestCase subclass: RevocationTest
     self deny: (self lastForm includesKey: "client_secret")
 
   testPresetOverrideCountsAsAdvertised =>
-    self.provider
-      discoveryOverrides: #{"token_endpoint_auth_methods_supported" => #("client_secret_post")}
+    self.provider discoveryOverrides: #{
+      "token_endpoint_auth_methods_supported" => #("client_secret_post")
+    }
     srv := (OAuthServer
       fromDiscovery: self.provider issuer
       preset: #{
@@ -264,7 +280,8 @@ TestCase subclass: RevocationTest
           "revocation_endpoint_auth_methods_supported" => #("client_secret_basic")
         }
       }
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
     self assert: (srv metadata at: #revocation_endpoint_auth_methods_advertised) equals: true
     self assert: (TokenRevocation authMethodFor: srv) equals: "client_secret_basic"
 
@@ -274,22 +291,23 @@ TestCase subclass: RevocationTest
     srv := self server
     self assert: (srv metadata at: #revocation_endpoint_auth_methods_advertised) equals: false
     self deny: ((srv metadata at: #extra_fields) includesKey: marker)
-    self.provider
-      discoveryOverrides: #{
-        "beamtalk_oauth_revocation_auth_methods_absent" => true,
-        "revocation_endpoint_auth_methods_supported" => #("client_secret_post")
-      }
+    self.provider discoveryOverrides: #{
+      "beamtalk_oauth_revocation_auth_methods_absent" => true,
+      "revocation_endpoint_auth_methods_supported" => #("client_secret_post")
+    }
     srv2 := self server
     self assert: (srv2 metadata at: #revocation_endpoint_auth_methods_advertised) equals: true
     self deny: ((srv2 metadata at: #extra_fields) includesKey: marker)
 
   testWorkerServerRecordsAbsentRevocationMethods =>
-    self.provider
-      discoveryOverrides: #{"token_endpoint_auth_methods_supported" => #("client_secret_post")}
+    self.provider discoveryOverrides: #{
+      "token_endpoint_auth_methods_supported" => #("client_secret_post")
+    }
     worker := (ProviderWorker
       issuer: self.provider issuer
       preset: #{}
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
     srv := worker server unwrap
     worker stop
     self assert: (srv metadata at: #revocation_endpoint_auth_methods_advertised) equals: false
@@ -301,9 +319,8 @@ TestCase subclass: RevocationTest
     srv := self server
     meta := ((srv metadata removeKey: #revocation_endpoint_auth_methods_advertised)
       at: #revocation_endpoint_auth_methods_supported
-      put: #("client_secret_post"))
-      at: #token_endpoint_auth_methods_supported
-      put: #("client_secret_basic")
+      put: #("client_secret_post")
+    ) at: #token_endpoint_auth_methods_supported put: #("client_secret_basic")
     self
       assert: (TokenRevocation authMethodsOf: (srv withMetadata: meta))
       equals: #("client_secret_post")
@@ -362,10 +379,14 @@ TestCase subclass: RevocationTest
     got := TokenRevocation revoke: srv client: self publicClient token: self tokens
     self assert: got error code equals: "insecure_endpoint"
     self deny: (got error printString includesSubstring: "rt-1")
-    self assert: (TokenRevocation checkEndpoint: "https://example.test/revoke") equals: nil
+    self
+      assert: (TokenRevocation checkEndpoint: "https://example.test/revoke")
+      equals: nil
     // Plain HTTP to loopback passes only because FixtureProvider start set
     // the test-only flag (the rule is the shim's check_https/2).
-    self assert: (TokenRevocation checkEndpoint: "http://[::1]:8080/revoke") equals: nil
+    self
+      assert: (TokenRevocation checkEndpoint: "http://[::1]:8080/revoke")
+      equals: nil
     self
       assert: (TokenRevocation checkEndpoint: "ftp://example.test/revoke") code
       equals: "insecure_endpoint"
@@ -380,7 +401,8 @@ TestCase subclass: RevocationTest
         #issuer => self.provider issuer,
         #revocationEndpoint => "http://example.test/revoke"
       }
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
     self assert: srv revocationEndpoint equals: "http://example.test/revoke"
     got := TokenRevocation revoke: srv client: self publicClient token: self tokens
     self assert: got error code equals: "insecure_endpoint"
@@ -393,7 +415,8 @@ TestCase subclass: RevocationTest
     srv := (OAuthServer
       fromDiscovery: self.provider issuer
       preset: #{#issuer => "https://other.test", #revocationPath => "/revoke"}
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
     self assert: srv revocationEndpoint equals: "{self.provider issuer}/revoke"
     restore := [
       Erlang application set_env: #beamtalk_oauth with: #allow_unsafe_http_for_tests with: true
@@ -424,8 +447,9 @@ TestCase subclass: RevocationTest
     self deny: (err asJson printString includesSubstring: "rt-1")
 
   testErrorsNeverCarryEncodedTokenOrSecret =>
-    self.provider
-      discoveryOverrides: #{"revocation_endpoint_auth_methods_supported" => #("client_secret_post")}
+    self.provider discoveryOverrides: #{
+      "revocation_endpoint_auth_methods_supported" => #("client_secret_post")
+    }
     self.provider
       fail: "/revoke"
       status: 400
@@ -434,10 +458,8 @@ TestCase subclass: RevocationTest
         "error_description" => "bad secret secret-1",
         "hint" => "token was {"r t/1" urlEncoded}"
       }
-    err := (TokenRevocation
-      revoke: self server
-      client: self confidentialClient
-      token: "r t/1") error
+    err := (TokenRevocation revoke: self server client: self confidentialClient token: "r t/1"
+    ) error
     self assert: err code equals: "invalid_client"
     text := err printString ++ err asJson printString
     self deny: (text includesSubstring: "secret-1")

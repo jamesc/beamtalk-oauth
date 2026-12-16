@@ -26,9 +26,8 @@ TestCase subclass: LiveGitlabTest
 
   testLiveGitlabLogin =>
     clientId := System getEnv: "OAUTH_LIVE_GITLAB_CLIENT_ID" default: ""
-    clientId isEmpty ifTrue: [
-      ^self skip: "set OAUTH_LIVE_GITLAB_CLIENT_ID to run the live GitLab login"
-    ]
+    clientId isEmpty
+      ifTrue: [^self skip: "set OAUTH_LIVE_GITLAB_CLIENT_ID to run the live GitLab login"]
     timeout := (System getEnv: "OAUTH_LIVE_TIMEOUT_MS" default: "300000") asInteger
     server := (OAuthServer fromPreset: ProviderPresets gitlab) unwrap
     rx := LoopbackReceiver start unwrap
@@ -43,16 +42,16 @@ TestCase subclass: LiveGitlabTest
   urlFile -> String => "_build/live_gitlab_authorize_url.txt"
 
   login: server :: OAuthServer
-    client: clientId :: String
-    receiver: rx :: LoopbackReceiver
-    store: store :: SessionStore
-    timeout: timeout :: Integer =>
+      client: clientId :: String
+      receiver: rx :: LoopbackReceiver
+      store: store :: SessionStore
+      timeout: timeout :: Integer =>
     reg := (ClientRegistration forClient: clientId redirect: rx redirectUri) unwrap
     sess := OAuthSession newSessionFor: server client: reg
     (store create: sess boundTo: rx binding) unwrap
     rx := rx expectState: sess state
     url := (OAuthFlows authorizeUrl: server client: reg scopes: #("openid") session: sess) unwrap
-    self show: url
+    self openInBrowser: url
     query := (rx awaitCallback: timeout) unwrap
     cb := (OAuthFlows handleCallback: query store: store boundTo: rx binding) unwrap
     toks := (OAuthFlows exchangeCode: server client: reg callback: cb store: store) unwrap
@@ -73,7 +72,7 @@ TestCase subclass: LiveGitlabTest
     self assert: revoked isOk
 
   // Hand `url` to the person: write it to a file and open the browser.
-  show: url :: String -> Nil =>
+  openInBrowser: url :: String -> Nil =>
     (File mkdirAll: "_build") unwrap
     (File writeAll: self urlFile contents: url) unwrap
     fallback := System osPlatform =:= "darwin" ifTrue: ["open"] ifFalse: ["xdg-open"]

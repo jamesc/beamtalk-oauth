@@ -127,27 +127,25 @@ typed Server subclass: LoopbackGate
 
   /// The page shown after the redirect. Static: it echoes no provider data.
   class closeTabPage -> HTTPResponse =>
-    HTTPResponse
-      new: #{
-        #status => 200,
-        #headers => #(
-          #("content-type", "text/html; charset=utf-8"),
-          #("cache-control", "no-store"),
-          #("referrer-policy", "no-referrer"),
-          #("x-content-type-options", "nosniff"),
-          #("content-security-policy", "default-src 'none'; frame-ancestors 'none'")
-        ),
-        #body => "<!doctype html><html><head><meta charset=""utf-8""><title>Signed in</title></head><body><p>Sign-in complete. You can close this tab.</p></body></html>"
-      }
+    HTTPResponse new: #{
+      #status => 200,
+      #headers => #(
+        #("content-type", "text/html; charset=utf-8"),
+        #("cache-control", "no-store"),
+        #("referrer-policy", "no-referrer"),
+        #("x-content-type-options", "nosniff"),
+        #("content-security-policy", "default-src 'none'; frame-ancestors 'none'")
+      ),
+      #body => "<!doctype html><html><head><meta charset=""utf-8""><title>Signed in</title></head><body><p>Sign-in complete. You can close this tab.</p></body></html>"
+    }
 
   /// 404 for every request that is not the first `GET /callback`.
   class notFound -> HTTPResponse =>
-    HTTPResponse
-      new: #{
-        #status => 404,
-        #headers => #(#("content-type", "text/plain; charset=utf-8")),
-        #body => "Not Found"
-      }
+    HTTPResponse new: #{
+      #status => 404,
+      #headers => #(#("content-type", "text/plain; charset=utf-8")),
+      #body => "Not Found"
+    }
 
   /// Monitor `starter`, when given, before any other message is handled.
   initialize -> Nil =>
@@ -166,9 +164,7 @@ typed Server subclass: LoopbackGate
   handle: req :: HTTPRequest rawQuery: raw :: String | Nil -> HTTPResponse =>
     isCallback := (req method =:= "GET") and: [req path =:= "/callback"]
     (isCallback and: [self.closed not and: [self.query isNil and: [self acceptsHostOf: req]]])
-      ifFalse: [
-        ^self class notFound
-      ]
+      ifFalse: [^self class notFound]
     params := QueryParser parse: raw
     ok := params notNil and: [
       (self hasDuplicateParams: raw) not and: [
@@ -188,19 +184,18 @@ typed Server subclass: LoopbackGate
   /// state is already expected: one receiver serves one flow, and
   /// re-arming it would silently drop the first flow's redirect.
   expectState: expected :: String -> Nil =>
-    ((expected isKindOf: String) and: [expected isEmpty not]) ifFalse: [
-      self error: "LoopbackGate: the expected state must be a non-empty String"
-    ]
+    ((expected isKindOf: String) and: [expected isEmpty not])
+      ifFalse: [self error: "LoopbackGate: the expected state must be a non-empty String"]
     self.stateDigest isNil ifFalse: [
-      self
-        error: "LoopbackGate: a state is already expected; start a new LoopbackReceiver for another flow"
+      self error: "LoopbackGate: a state is already expected; start a new LoopbackReceiver for another flow"
     ]
     self.stateDigest := Erlang crypto hash: #sha256 with: expected
     nil
 
   /// As `expectIssuer:required:` with `required` false: a callback
   /// without `iss` is still accepted.
-  expectIssuer: expected :: String -> Nil => self expectIssuer: expected required: false
+  expectIssuer: expected :: String -> Nil =>
+    self expectIssuer: expected required: false
 
   /// Accept only callbacks whose `iss`, when present, is `expected`
   /// (RFC 9207); when `required` is true, also refuse a callback without
@@ -215,12 +210,10 @@ typed Server subclass: LoopbackGate
   /// is checked again: one that fails the new check is dropped and
   /// counted as refused, so the slot is free for the real redirect.
   expectIssuer: expected :: String required: required :: Boolean -> Nil =>
-    ((expected isKindOf: String) and: [expected isEmpty not]) ifFalse: [
-      self error: "LoopbackGate: the expected issuer must be a non-empty String"
-    ]
+    ((expected isKindOf: String) and: [expected isEmpty not])
+      ifFalse: [self error: "LoopbackGate: the expected issuer must be a non-empty String"]
     (self.issuer notNil and: [self.issuer =/= expected]) ifTrue: [
-      self
-        error: "LoopbackGate: another issuer is already expected; start a new LoopbackReceiver for another flow"
+      self error: "LoopbackGate: another issuer is already expected; start a new LoopbackReceiver for another flow"
     ]
     self.issuer := expected
     required =:= true ifTrue: [self.issuerRequired := true]
@@ -304,9 +297,8 @@ typed Server subclass: LoopbackGate
     self.host isNil ifTrue: [^false]
     found := false
     req headers do: [:pair |
-      ((pair size =:= 2) and: [(pair at: 1) lowercase =:= "host"]) ifTrue: [
-        found := (pair at: 2) =:= self.host
-      ]
+      ((pair size =:= 2) and: [(pair at: 1) lowercase =:= "host"])
+        ifTrue: [found := (pair at: 2) =:= self.host]
     ]
     found
 

@@ -28,7 +28,6 @@ TestCase subclass: ProviderPresetsTest
 
   testEndpointsAreHttps =>
     #(ProviderPresets gitlab, ProviderPresets google) do: [:p |
-      #(#issuer, #revocationEndpoint, #tokenInfoEndpoint) do: [:k |
-        self assert: ((p at: k) startsWith: "https://")
-      ]
+      #(#issuer, #revocationEndpoint, #tokenInfoEndpoint)
+        do: [:k | self assert: ((p at: k) startsWith: "https://")]
     ]

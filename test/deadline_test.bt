@@ -22,7 +22,8 @@ TestCase subclass: DeadlineTest
     self.reg := (ClientRegistration
       forClient: FixtureProvider clientId
       secret: FixtureProvider clientSecret
-      redirect: "http://127.0.0.1:50278/callback") unwrap
+      redirect: "http://127.0.0.1:50278/callback"
+    ) unwrap
     self.store := SessionStore spawn
     self.binding := Secrets generate
     self
@@ -47,7 +48,8 @@ TestCase subclass: DeadlineTest
     cb := (OAuthFlows
       handleCallback: #(#("code", "code-1"), #("state", sess state))
       store: self.store
-      boundTo: self.binding) unwrap
+      boundTo: self.binding
+    ) unwrap
     OAuthFlows exchangeCode: server client: self.reg callback: cb store: self.store
 
   now -> Integer => Erlang erlang monotonic_time: #millisecond
@@ -95,9 +97,9 @@ TestCase subclass: DeadlineTest
       with: #()
       with: config
     self assert: (OAuthError fromOidcc: result error) code equals: "transport"
-    self
-      assert: ((OAuthError fromOidcc: result error) description
-        includesSubstring: "deadline exceeded")
+    self assert: ((OAuthError fromOidcc: result error) description
+      includesSubstring: "deadline exceeded"
+    )
     self assert: self now - before < 1000
 
   testSlowRefreshAnswersDeadline =>
@@ -136,9 +138,8 @@ TestCase subclass: DeadlineTest
     self assert: (OAuthFlows userInfo: server client: self.reg tokenSet: toks) isOk
 
   testBadDeadlineRaises =>
-    #(0, -1, "soon", 1.5) do: [:value |
-      self should: [self discover: #{#deadline => value}] raise: #signal
-    ]
+    #(0, -1, "soon", 1.5)
+      do: [:value | self should: [self discover: #{#deadline => value}] raise: #signal]
 
   testShimRefusesBadDeadline =>
     // The Erlang API refuses it too, rather than using the default.

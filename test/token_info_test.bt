@@ -30,7 +30,8 @@ TestCase subclass: TokenInfoTest
     (OAuthServer
       fromDiscovery: self.provider issuer
       preset: (self local: preset)
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
 
   gitlab -> OAuthServer => self serverFor: ProviderPresets gitlab
 
@@ -39,9 +40,11 @@ TestCase subclass: TokenInfoTest
   client -> ClientRegistration =>
     (ClientRegistration
       forClient: FixtureProvider clientId
-      redirect: "http://127.0.0.1:50278/callback") unwrap
+      redirect: "http://127.0.0.1:50278/callback"
+    ) unwrap
 
-  tokens -> TokenSet => TokenSet new: #{#accessToken => "at-1", #refreshToken => "rt-1"}
+  tokens -> TokenSet =>
+    TokenSet new: #{#accessToken => "at-1", #refreshToken => "rt-1"}
 
   info: server :: OAuthServer token: tok :: Object -> Result =>
     TokenRevocation tokenInfo: server client: self client token: tok
@@ -50,14 +53,13 @@ TestCase subclass: TokenInfoTest
 
   // ===== GitLab =====
   testGitlabNormalization =>
-    self.provider
-      tokenInfo: #{
-        "resource_owner_id" => 42,
-        "scope" => #("openid", "api"),
-        "expires_in" => 7200,
-        "application" => #{"uid" => "client-1"},
-        "created_at" => 1700000000
-      }
+    self.provider tokenInfo: #{
+      "resource_owner_id" => 42,
+      "scope" => #("openid", "api"),
+      "expires_in" => 7200,
+      "application" => #{"uid" => "client-1"},
+      "created_at" => 1700000000
+    }
     info := (self info: self gitlab token: self tokens) unwrap
     self
       assert: info
@@ -85,14 +87,14 @@ TestCase subclass: TokenInfoTest
     srv := (OAuthServer
       fromDiscovery: self.provider issuer
       preset: ProviderPresets gitlab
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
     self assert: srv tokenInfoEndpoint equals: "{self.provider issuer}/oauth/token/info"
-    self.provider
-      tokenInfo: #{
-        "resource_owner_id" => 7,
-        "scope" => #("api"),
-        "application" => #{"uid" => "client-1"}
-      }
+    self.provider tokenInfo: #{
+      "resource_owner_id" => 7,
+      "scope" => #("api"),
+      "application" => #{"uid" => "client-1"}
+    }
     info := (self info: srv token: self tokens) unwrap
     self assert: (info at: #subject) equals: "7"
     req := self.provider lastRequestTo: "/oauth/token/info"
@@ -102,22 +104,22 @@ TestCase subclass: TokenInfoTest
     srv := (OAuthServer
       fromDiscovery: self.provider issuer
       preset: ProviderPresets google
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
     self assert: srv tokenInfoEndpoint equals: nil
     self assert: (self info: srv token: self tokens) error code equals: "config"
 
   // ===== Google =====
   testGoogleNormalization =>
-    self.provider
-      tokenInfo: #{
-        "azp" => "client-1",
-        "aud" => "client-1",
-        "sub" => "1234567890",
-        "scope" => "openid https://www.googleapis.com/auth/userinfo.email",
-        "exp" => "1700003600",
-        "expires_in" => "3599",
-        "email" => "user@example.test"
-      }
+    self.provider tokenInfo: #{
+      "azp" => "client-1",
+      "aud" => "client-1",
+      "sub" => "1234567890",
+      "scope" => "openid https://www.googleapis.com/auth/userinfo.email",
+      "exp" => "1700003600",
+      "expires_in" => "3599",
+      "email" => "user@example.test"
+    }
     info := (self info: self google token: self tokens) unwrap
     self
       assert: info
@@ -159,13 +161,12 @@ TestCase subclass: TokenInfoTest
     self assert: ((self info: self google token: self tokens) unwrap at: #active) equals: false
 
   testGitlabNullFieldsNormalize =>
-    self.provider
-      tokenInfo: #{
-        "resource_owner_id" => nil,
-        "scope" => #("api"),
-        "expires_in" => nil,
-        "application" => #{"uid" => "client-1"}
-      }
+    self.provider tokenInfo: #{
+      "resource_owner_id" => nil,
+      "scope" => #("api"),
+      "expires_in" => nil,
+      "application" => #{"uid" => "client-1"}
+    }
     info := (self info: self gitlab token: self tokens) unwrap
     self assert: (info at: #active) equals: true
     self assert: (info at: #subject) equals: nil
@@ -216,7 +217,8 @@ TestCase subclass: TokenInfoTest
     srv := (OAuthServer
       fromDiscovery: self.provider issuer
       preset: #{}
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
     self assert: (self info: srv token: self tokens) error code equals: "config"
     self assert: self lastRequest equals: nil
 
@@ -235,7 +237,8 @@ TestCase subclass: TokenInfoTest
     srv := (OAuthServer
       fromDiscovery: self.provider issuer
       preset: preset
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
     self assert: srv tokenInfoEndpoint equals: "http://example.test/tokeninfo"
     err := (self info: srv token: self tokens) error
     self assert: err code equals: "insecure_endpoint"

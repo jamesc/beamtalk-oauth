@@ -192,9 +192,9 @@ Actor subclass: FixtureProvider
   /// Answer `status` with the raw `body` and `contentType` on `path`
   /// until `reset`.
   respond: path :: String
-    status: status :: Integer
-    body: body :: String
-    contentType: contentType :: String -> Nil =>
+      status: status :: Integer
+      body: body :: String
+      contentType: contentType :: String -> Nil =>
     self.responses := self.responses at: path put: {status, body, contentType, #()}
     nil
 
@@ -213,7 +213,8 @@ Actor subclass: FixtureProvider
   /// The last request to `path` (`/authorize`, `/revoke`, `/tokeninfo`
   /// or `/oauth/token/info`):
   /// `#{#method, #form, #query, #headers}`, or nil.
-  lastRequestTo: path :: String -> Dictionary | Nil => self.requests at: path ifAbsent: [nil]
+  lastRequestTo: path :: String -> Dictionary | Nil =>
+    self.requests at: path ifAbsent: [nil]
 
   /// Answer one request (the `HTTPHandler` protocol).
   handle: req :: HTTPRequest -> HTTPResponse =>
@@ -234,12 +235,11 @@ Actor subclass: FixtureProvider
     ]
     raw := self.responses at: path ifAbsent: [nil]
     raw notNil ifTrue: [
-      ^HTTPResponse
-        new: #{
-          #status => (raw at: 1),
-          #headers => #(#("content-type", raw at: 3)) ++ (raw at: 4),
-          #body => (raw at: 2)
-        }
+      ^HTTPResponse new: #{
+        #status => (raw at: 1),
+        #headers => #(#("content-type", raw at: 3)) ++ (raw at: 4),
+        #body => (raw at: 2)
+      }
     ]
     failure notNil ifTrue: [^self json: (failure at: 2) status: (failure at: 1)]
     path match: [
@@ -264,9 +264,8 @@ Actor subclass: FixtureProvider
     state := q at: "state" ifAbsent: [""]
     ok := redirect isEmpty not and: [
       state isEmpty not and: [
-        (q at: "response_type" ifAbsent: [""]) =:= "code" and: [
-          (q at: "code_challenge_method" ifAbsent: [""]) =:= "S256"
-        ]
+        (q at: "response_type" ifAbsent: [""]) =:= "code"
+          and: [(q at: "code_challenge_method" ifAbsent: [""]) =:= "S256"]
       ]
     ]
     ok ifFalse: [^self json: #{"error" => "invalid_request"} status: 400]
@@ -274,17 +273,20 @@ Actor subclass: FixtureProvider
     nonce isNil ifFalse: [self.claims := self.claims at: "nonce" put: nonce]
     query := "code=code-1&state={state urlEncoded}&iss={self.issuer urlEncoded}"
     sep := (redirect includesSubstring: "?") ifTrue: ["&"] ifFalse: ["?"]
-    HTTPResponse
-      new: #{#status => 302, #headers => #(#("location", "{redirect}{sep}{query}")), #body => ""}
+    HTTPResponse new: #{
+      #status => 302,
+      #headers => #(#("location", "{redirect}{sep}{query}")),
+      #body => ""
+    }
 
   /// The token answer: `tokenResponse`, or a 400 `invalid_grant`, as a
   /// real provider answers a code it never issued, for an
   /// `authorization_code` grant whose `code` is not `code-1`.
   tokenFor: req :: HTTPRequest -> HTTPResponse =>
     form := (self recordOf: req) at: #form
-    ((form at: "grant_type" ifAbsent: [""]) =:= "authorization_code" and: [
-      (form at: "code" ifAbsent: [""]) =/= "code-1"
-    ])
+    ((form at: "grant_type" ifAbsent: [""]) =:= "authorization_code"
+      and: [(form at: "code" ifAbsent: [""]) =/= "code-1"]
+    )
       ifTrue: [
         ^self json: #{"error" => "invalid_grant", "error_description" => "unknown code"} status: 400
       ]
@@ -394,12 +396,11 @@ Actor subclass: FixtureProvider
 
   /// `body` as a JSON response with `status`.
   json: body :: Dictionary status: status :: Integer -> HTTPResponse =>
-    HTTPResponse
-      new: #{
-        #status => status,
-        #headers => #(#("content-type", "application/json")),
-        #body => (Json generate: body)
-      }
+    HTTPResponse new: #{
+      #status => status,
+      #headers => #(#("content-type", "application/json")),
+      #body => (Json generate: body)
+    }
 
   /// `base` with `overrides` applied; a nil override removes the member.
   merge: overrides :: Dictionary into: base :: Dictionary -> Dictionary =>

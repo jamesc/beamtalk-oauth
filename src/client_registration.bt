@@ -40,8 +40,8 @@ typed Value subclass: ClientRegistration
   /// keyword constructor do not, so flows re-check the redirect with
   /// `checkRedirect:` before using it.
   class forClient: id :: String
-    secret: secret :: String | Nil
-    redirect: uri :: String -> Result(ClientRegistration, OAuthError) =>
+      secret: secret :: String | Nil
+      redirect: uri :: String -> Result(ClientRegistration, OAuthError) =>
     id isEmpty ifTrue: [^Result error: (OAuthError config: "client id is empty")]
     (self checkRedirect: uri) ifNotNil: [:err | ^Result error: err]
     kept := (secret notNil and: [secret isEmpty]) ifTrue: [nil] ifFalse: [secret]
@@ -53,21 +53,17 @@ typed Value subclass: ClientRegistration
   /// for a malformed URI, a missing host, userinfo or a fragment.
   class checkRedirect: uri :: String -> OAuthError | Nil =>
     parsed := Erlang uri_string parse: uri
-    (parsed isKindOf: Dictionary) ifFalse: [
-      ^OAuthError config: "redirect URI is not a valid URI: {uri}"
-    ]
-    (parsed includesKey: #fragment) ifTrue: [
-      ^OAuthError config: "redirect URI must not contain a fragment: {uri}"
-    ]
-    (parsed includesKey: #userinfo) ifTrue: [
-      ^OAuthError config: "redirect URI must not contain userinfo: {uri}"
-    ]
+    (parsed isKindOf: Dictionary)
+      ifFalse: [^OAuthError config: "redirect URI is not a valid URI: {uri}"]
+    (parsed includesKey: #fragment)
+      ifTrue: [^OAuthError config: "redirect URI must not contain a fragment: {uri}"]
+    (parsed includesKey: #userinfo)
+      ifTrue: [^OAuthError config: "redirect URI must not contain userinfo: {uri}"]
     scheme := (parsed at: #scheme ifAbsent: [""]) asStringUnchecked lowercase
     host := (parsed at: #host ifAbsent: [""]) asStringUnchecked lowercase
     host isEmpty ifTrue: [^OAuthError config: "redirect URI has no host: {uri}"]
     (host =:= "localhost" or: [host endsWith: ".localhost"]) ifTrue: [
-      ^OAuthError
-        insecureEndpoint: "redirect URI must use 127.0.0.1 or [::1], not localhost (RFC 8252 §8.3): {uri}"
+      ^OAuthError insecureEndpoint: "redirect URI must use 127.0.0.1 or [::1], not localhost (RFC 8252 §8.3): {uri}"
     ]
     scheme =:= "https" ifTrue: [^nil]
     (scheme =:= "http" and: [host =:= "127.0.0.1" or: [host =:= "::1"]]) ifTrue: [^nil]

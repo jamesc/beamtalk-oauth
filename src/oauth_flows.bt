@@ -105,25 +105,9 @@ Object subclass: OAuthFlows
   /// claims of a signed request object.
   class reservedParams -> List(String) =>
     #(
-      "response_type",
-      "client_id",
-      "redirect_uri",
-      "state",
-      "nonce",
-      "scope",
-      "code_challenge",
-      "code_challenge_method",
-      "request",
-      "request_uri",
-      "response_mode",
-      "dpop_jkt",
-      "purpose",
-      "iss",
-      "aud",
-      "exp",
-      "nbf",
-      "iat",
-      "jti"
+      "response_type", "client_id", "redirect_uri", "state", "nonce", "scope", "code_challenge",
+      "code_challenge_method", "request", "request_uri", "response_mode", "dpop_jkt", "purpose",
+      "iss", "aud", "exp", "nbf", "iat", "jti"
     )
 
   // ===== Authorization URL =====
@@ -131,9 +115,9 @@ Object subclass: OAuthFlows
   /// The URL to send the browser to, for `sess`. As
   /// `authorizeUrl:client:scopes:session:extraParams:` with no extras.
   class authorizeUrl: server :: OAuthServer
-    client: reg :: ClientRegistration
-    scopes: scopes :: List(String)
-    session: sess :: OAuthSession -> Result(String, OAuthError) =>
+      client: reg :: ClientRegistration
+      scopes: scopes :: List(String)
+      session: sess :: OAuthSession -> Result(String, OAuthError) =>
     self authorizeUrl: server client: reg scopes: scopes session: sess extraParams: #{}
 
   /// The URL to send the browser to, for `sess` (which the app stores in
@@ -158,10 +142,10 @@ Object subclass: OAuthFlows
   /// error that echoes the client secret or the session's values has them
   /// redacted.
   class authorizeUrl: server :: OAuthServer
-    client: reg :: ClientRegistration
-    scopes: scopes :: List(String)
-    session: sess :: OAuthSession
-    extraParams: extra :: Dictionary -> Result(String, OAuthError) =>
+      client: reg :: ClientRegistration
+      scopes: scopes :: List(String)
+      session: sess :: OAuthSession
+      extraParams: extra :: Dictionary -> Result(String, OAuthError) =>
     (self checkSession: sess server: server client: reg) ifNotNil: [:err | ^Result error: err]
     pairs := self extraPairsFor: server extra: extra
     (pairs isKindOf: OAuthError) ifTrue: [^Result error: pairs]
@@ -198,9 +182,8 @@ Object subclass: OAuthFlows
       source keysAndValuesDo: [:k :v |
         name := OAuthError textOf: k
         value := OAuthError textOf: v
-        (name isNil or: [value isNil]) ifTrue: [
-          ^OAuthError config: "authorization parameters must be text: {k printString}"
-        ]
+        (name isNil or: [value isNil])
+          ifTrue: [^OAuthError config: "authorization parameters must be text: {k printString}"]
         (self reservedParams includes: name lowercase) ifTrue: [
           ^OAuthError
             config: "authorization parameter {name} is set by the flow and cannot be overridden"
@@ -272,8 +255,8 @@ Object subclass: OAuthFlows
   /// Answers a `Callback` for `exchangeCode:client:callback:store:`, with a
   /// single-use ticket recorded in `store`.
   class handleCallback: query :: Object
-    store: store :: SessionStore
-    boundTo: binding :: String -> Result(Callback, OAuthError) =>
+      store: store :: SessionStore
+      boundTo: binding :: String -> Result(Callback, OAuthError) =>
     parsed := self parseQuery: query
     (parsed isKindOf: OAuthError) ifTrue: [
       self burnStatesIn: query store: store boundTo: binding
@@ -293,22 +276,18 @@ Object subclass: OAuthFlows
     // `LoopbackGate` is stricter and refuses an empty one.
     // Query parameters are Strings, never nil: a nil `providerError` means
     // the callback has no `error` parameter.
-    (providerError isNil and: [code isEmpty]) ifTrue: [
-      ^Result error: (OAuthError parse: "callback has no code")
-    ]
-    (self issuerMismatchOf: iss state: state store: store boundTo: binding) ifNotNil: [:err |
-      ^Result error: err
-    ]
+    (providerError isNil and: [code isEmpty])
+      ifTrue: [^Result error: (OAuthError parse: "callback has no code")]
+    (self issuerMismatchOf: iss state: state store: store boundTo: binding)
+      ifNotNil: [:err | ^Result error: err]
     // A full ticket table would refuse the ticket after the session is
     // burned: refuse first, and leave the session for a retry.
-    (state isEmpty not and: [providerError isNil]) ifTrue: [
-      store hasTicketRoom ifFalse: [^Result error: OAuthError sessionStoreFull]
-    ]
+    (state isEmpty not and: [providerError isNil])
+      ifTrue: [store hasTicketRoom ifFalse: [^Result error: OAuthError sessionStoreFull]]
     burned := state isEmpty ifTrue: [nil] ifFalse: [store consume: state boundTo: binding]
     providerError notNil ifTrue: [
-      (providerError matchesRegex: self errorCodePattern) ifFalse: [
-        ^Result error: (OAuthError parse: "callback error code is empty or malformed")
-      ]
+      (providerError matchesRegex: self errorCodePattern)
+        ifFalse: [^Result error: (OAuthError parse: "callback error code is empty or malformed")]
       (burned notNil and: [burned isError]) ifTrue: [^Result error: burned error]
       ^Result error: (self providerError: providerError description: errorDescription)
     ]
@@ -317,10 +296,10 @@ Object subclass: OAuthFlows
     burned isError ifTrue: [^Result error: burned error]
     sess := burned value
     (iss notNil and: [iss =/= sess issuer]) ifTrue: [
-      ^Result
-        error: (OAuthError
-          code: "issuer_mismatch"
-          description: "callback iss {self echo: iss} is not the session's issuer {sess issuer}")
+      ^Result error: (OAuthError
+        code: "issuer_mismatch"
+        description: "callback iss {self echo: iss} is not the session's issuer {sess issuer}"
+      )
     ]
     ticket := Secrets generate
     issued := store issueTicket: ticket forState: sess state
@@ -332,9 +311,9 @@ Object subclass: OAuthFlows
   /// otherwise, including when no such session is found (consuming it
   /// answers that error). Removes nothing from `store`.
   class issuerMismatchOf: iss :: String | Nil
-    state: state :: String
-    store: store :: SessionStore
-    boundTo: binding :: String -> OAuthError | Nil =>
+      state: state :: String
+      store: store :: SessionStore
+      boundTo: binding :: String -> OAuthError | Nil =>
     (iss isNil or: [state isEmpty]) ifTrue: [^nil]
     found := store peek: state boundTo: binding
     found isError ifTrue: [^nil]
@@ -347,17 +326,16 @@ Object subclass: OAuthFlows
   /// Consume, ignoring the outcome, every session named by a text `state`
   /// value in `query`, however malformed the rest of it is.
   class burnStatesIn: query :: Object
-    store: store :: SessionStore
-    boundTo: binding :: String -> Nil =>
+      store: store :: SessionStore
+      boundTo: binding :: String -> Nil =>
     pairs := self pairsOf: query
     pairs isNil ifTrue: [^nil]
     pairs do: [:pair |
       (((pair isKindOf: Tuple) or: [pair isKindOf: List]) and: [pair size =:= 2]) ifTrue: [
         name := self paramText: (pair at: 1)
         value := (self paramText: (pair at: 2)) ifNil: [""]
-        ((name =:= "state") and: [value isEmpty not]) ifTrue: [
-          store consume: value boundTo: binding
-        ]
+        ((name =:= "state") and: [value isEmpty not])
+          ifTrue: [store consume: value boundTo: binding]
       ]
     ]
     nil
@@ -366,21 +344,10 @@ Object subclass: OAuthFlows
   /// §4.1.2.1 and OpenID Connect Core §3.1.2.6.
   class providerErrorCodes -> List(String) =>
     #(
-      "invalid_request",
-      "unauthorized_client",
-      "access_denied",
-      "unsupported_response_type",
-      "invalid_scope",
-      "server_error",
-      "temporarily_unavailable",
-      "interaction_required",
-      "login_required",
-      "account_selection_required",
-      "consent_required",
-      "invalid_request_uri",
-      "invalid_request_object",
-      "request_not_supported",
-      "request_uri_not_supported",
+      "invalid_request", "unauthorized_client", "access_denied", "unsupported_response_type",
+      "invalid_scope", "server_error", "temporarily_unavailable", "interaction_required",
+      "login_required", "account_selection_required", "consent_required", "invalid_request_uri",
+      "invalid_request_object", "request_not_supported", "request_uri_not_supported",
       "registration_not_supported"
     )
 
@@ -391,12 +358,11 @@ Object subclass: OAuthFlows
     (self providerErrorCodes includes: code) ifTrue: [^OAuthError code: code description: text]
     shown := self echo: code
     suffix := text isEmpty ifTrue: [""] ifFalse: [": {text}"]
-    OAuthError
-      new: #{
-        #code => "provider_error",
-        #description => "provider error {shown}{suffix}",
-        #detail => shown
-      }
+    OAuthError new: #{
+      #code => "provider_error",
+      #description => "provider error {shown}{suffix}",
+      #detail => shown
+    }
 
   /// The most characters of callback text echoed into an error.
   class maxEchoSize -> Integer => 200
@@ -416,9 +382,8 @@ Object subclass: OAuthFlows
   /// `parse` error for a malformed, non-text or duplicated parameter.
   class parseQuery: query :: Object -> Dictionary | OAuthError =>
     pairs := self pairsOf: query
-    pairs isNil ifTrue: [
-      ^OAuthError parse: "callback query is not a query string, pair list or Dictionary"
-    ]
+    pairs isNil
+      ifTrue: [^OAuthError parse: "callback query is not a query string, pair list or Dictionary"]
     out := #{}
     pairs do: [:pair |
       ok := ((pair isKindOf: Tuple) or: [pair isKindOf: List]) and: [pair size =:= 2]
@@ -451,9 +416,8 @@ Object subclass: OAuthFlows
     raw := query
     parsed := Erlang uri_string parse: query
     (parsed isKindOf: Dictionary) ifTrue: [
-      (parsed includesKey: #scheme) ifTrue: [
-        raw := (parsed at: #query ifAbsent: [""]) asStringUnchecked
-      ]
+      (parsed includesKey: #scheme)
+        ifTrue: [raw := (parsed at: #query ifAbsent: [""]) asStringUnchecked]
     ]
     (raw startsWith: "?") ifTrue: [raw := raw drop: 1]
     raw isEmpty ifTrue: [^#()]
@@ -469,10 +433,10 @@ Object subclass: OAuthFlows
   /// As `completeLoopbackLogin:server:client:store:timeout:maxRearms:`
   /// with `defaultMaxRearms` (3).
   class completeLoopbackLogin: rx :: LoopbackReceiver
-    server: server :: OAuthServer
-    client: reg :: ClientRegistration
-    store: store :: SessionStore
-    timeout: timeoutMs :: Integer -> Result(TokenSet, OAuthError) =>
+      server: server :: OAuthServer
+      client: reg :: ClientRegistration
+      store: store :: SessionStore
+      timeout: timeoutMs :: Integer -> Result(TokenSet, OAuthError) =>
     self
       completeLoopbackLogin: rx
       server: server
@@ -538,11 +502,11 @@ Object subclass: OAuthFlows
   /// the session binding stop a forged code. `maxRearms` (`>= 0`; 0 never
   /// re-arms) outside that range answers `config`.
   class completeLoopbackLogin: rx :: LoopbackReceiver
-    server: server :: OAuthServer
-    client: reg :: ClientRegistration
-    store: store :: SessionStore
-    timeout: timeoutMs :: Integer
-    maxRearms: maxRearms :: Integer -> Result(TokenSet, OAuthError) =>
+      server: server :: OAuthServer
+      client: reg :: ClientRegistration
+      store: store :: SessionStore
+      timeout: timeoutMs :: Integer
+      maxRearms: maxRearms :: Integer -> Result(TokenSet, OAuthError) =>
     [
       self
         loopbackLogin: rx
@@ -552,24 +516,21 @@ Object subclass: OAuthFlows
         timeout: timeoutMs
         maxRearms: maxRearms
     ]
-      ensure: [
-        rx stop
-      ]
+      ensure: [rx stop]
 
   /// The body of `completeLoopbackLogin:...`, which stops `rx` after it.
   class loopbackLogin: rx :: LoopbackReceiver
-    server: server :: OAuthServer
-    client: reg :: ClientRegistration
-    store: store :: SessionStore
-    timeout: timeoutMs :: Integer
-    maxRearms: maxRearms :: Integer -> Result(TokenSet, OAuthError) =>
-    ((timeoutMs isKindOf: Integer) and: [
-      timeoutMs >= 0 and: [timeoutMs <= LoopbackReceiver maxTimeout]
-    ])
+      server: server :: OAuthServer
+      client: reg :: ClientRegistration
+      store: store :: SessionStore
+      timeout: timeoutMs :: Integer
+      maxRearms: maxRearms :: Integer -> Result(TokenSet, OAuthError) =>
+    ((timeoutMs isKindOf: Integer)
+      and: [timeoutMs >= 0 and: [timeoutMs <= LoopbackReceiver maxTimeout]]
+    )
       ifFalse: [
-        ^Result
-          error: (OAuthError
-            config: "completeLoopbackLogin: timeout must be between 0 and {LoopbackReceiver maxTimeout} ms")
+        ^Result error: (OAuthError config: "completeLoopbackLogin: timeout must be between 0 and {LoopbackReceiver maxTimeout} ms"
+        )
       ]
     ((maxRearms isKindOf: Integer) and: [maxRearms >= 0]) ifFalse: [
       ^Result error: (OAuthError config: "completeLoopbackLogin: maxRearms must be an Integer >= 0")
@@ -582,7 +543,8 @@ Object subclass: OAuthFlows
     // consumed: the receiver refuses that one too.
     issRequired := (server metadata
       at: #authorization_response_iss_parameter_supported
-      ifAbsent: [false]) =:= true
+      ifAbsent: [false]
+    ) =:= true
     expected := Result tryDo: [rx expectIssuer: server issuer required: issRequired]
     (expected isError and: [rx isListening]) ifTrue: [
       ^Result error: (OAuthError config: "completeLoopbackLogin: {expected error message}")
@@ -598,9 +560,8 @@ Object subclass: OAuthFlows
       remaining < 0 ifTrue: [remaining := 0]
       query := rx awaitCallback: remaining keepListening: true
       query isError ifTrue: [
-        (refused notNil and: [query error code =:= "callback_timeout"]) ifTrue: [
-          ^Result error: refused
-        ]
+        (refused notNil and: [query error code =:= "callback_timeout"])
+          ifTrue: [^Result error: refused]
         ^Result error: query error
       ]
       cb := self handleCallback: query value store: store boundTo: rx binding
@@ -653,9 +614,9 @@ Object subclass: OAuthFlows
   /// with the validated `idTokenClaims`, the raw `idToken`, and
   /// `obtainedAt` stamped when the request was sent.
   class exchangeCode: server :: OAuthServer
-    client: reg :: ClientRegistration
-    callback: cb :: Callback
-    store: store :: SessionStore -> Result(TokenSet, OAuthError) =>
+      client: reg :: ClientRegistration
+      callback: cb :: Callback
+      store: store :: SessionStore -> Result(TokenSet, OAuthError) =>
     sess := cb session
     redeemed := store redeemTicket: cb ticket forState: sess state
     redeemed isError ifTrue: [^Result error: redeemed error]
@@ -701,12 +662,11 @@ Object subclass: OAuthFlows
   /// refresh token may be spent. An error that echoes the tokens or the
   /// client secret has them redacted.
   class refresh: server :: OAuthServer
-    client: reg :: ClientRegistration
-    tokenSet: toks :: TokenSet -> Result(TokenSet, OAuthError) =>
+      client: reg :: ClientRegistration
+      tokenSet: toks :: TokenSet -> Result(TokenSet, OAuthError) =>
     refreshToken := toks refreshToken
-    (refreshToken isNil or: [refreshToken isEmpty]) ifTrue: [
-      ^Result error: (OAuthError config: "the token set has no refresh token")
-    ]
+    (refreshToken isNil or: [refreshToken isEmpty])
+      ifTrue: [^Result error: (OAuthError config: "the token set has no refresh token")]
     (self checkTokens: toks server: server client: reg) ifNotNil: [:err | ^Result error: err]
     params := #{
       #issuer => server issuer,
@@ -736,22 +696,20 @@ Object subclass: OAuthFlows
   /// token's `aud` against the registration, and which a provider that
   /// signs userinfo with the client secret needs.
   class userInfo: server :: OAuthServer
-    tokenSet: toks :: TokenSet -> Result(Dictionary, OAuthError) =>
+      tokenSet: toks :: TokenSet -> Result(Dictionary, OAuthError) =>
     claims := toks idTokenClaims
-    claims isNil ifTrue: [
-      ^Result error: (OAuthError config: "the token set has no ID-token claims")
-    ]
+    claims isNil
+      ifTrue: [^Result error: (OAuthError config: "the token set has no ID-token claims")]
     clientId := (OAuthError textAt: "azp" in: claims) ifNil: [OAuthError textAt: "aud" in: claims]
     clientId isNil ifTrue: [
       aud := claims at: "aud" ifAbsent: [nil]
-      ((aud isKindOf: List) and: [aud size =:= 1]) ifTrue: [
-        clientId := OAuthError textOf: aud first
-      ]
+      ((aud isKindOf: List) and: [aud size =:= 1])
+        ifTrue: [clientId := OAuthError textOf: aud first]
     ]
     clientId isNil ifTrue: [
-      ^Result
-        error: (OAuthError
-          config: "cannot tell the client id from the ID token; use userInfo:client:tokenSet:")
+      ^Result error: (OAuthError
+        config: "cannot tell the client id from the ID token; use userInfo:client:tokenSet:"
+      )
     ]
     reg := ClientRegistration new: #{#clientId => clientId}
     self userInfo: server client: reg tokenSet: toks
@@ -768,11 +726,10 @@ Object subclass: OAuthFlows
   /// before any source is fetched. An error that echoes the tokens or the
   /// client secret has them redacted. Answers the claims with String keys.
   class userInfo: server :: OAuthServer
-    client: reg :: ClientRegistration
-    tokenSet: toks :: TokenSet -> Result(Dictionary, OAuthError) =>
-    toks accessToken isEmpty ifTrue: [
-      ^Result error: (OAuthError config: "the token set has no access token")
-    ]
+      client: reg :: ClientRegistration
+      tokenSet: toks :: TokenSet -> Result(Dictionary, OAuthError) =>
+    toks accessToken isEmpty
+      ifTrue: [^Result error: (OAuthError config: "the token set has no access token")]
     (self checkTokens: toks server: server client: reg) ifNotNil: [:err | ^Result error: err]
     params := #{
       #issuer => server issuer,
@@ -794,25 +751,25 @@ Object subclass: OAuthFlows
   /// token String. Delegates to `TokenRevocation revoke:client:token:`,
   /// which documents the client authentication and the answers.
   class revoke: server :: OAuthServer
-    client: reg :: ClientRegistration
-    token: tok :: Object -> Result(Nil, OAuthError) =>
+      client: reg :: ClientRegistration
+      token: tok :: Object -> Result(Nil, OAuthError) =>
     TokenRevocation revoke: server client: reg token: tok
 
   /// As `revoke:client:token:` with an explicit `hint` (`#refresh_token`,
   /// `#access_token` or nil). Delegates to
   /// `TokenRevocation revoke:client:token:hint:`.
   class revoke: server :: OAuthServer
-    client: reg :: ClientRegistration
-    token: tok :: Object
-    hint: hint :: Symbol | Nil -> Result(Nil, OAuthError) =>
+      client: reg :: ClientRegistration
+      token: tok :: Object
+      hint: hint :: Symbol | Nil -> Result(Nil, OAuthError) =>
     TokenRevocation revoke: server client: reg token: tok hint: hint
 
   /// The provider's token info for `tok` (a `TokenSet` or an access-token
   /// String), normalized to `#{#active, #subject, #scopes, #expiresIn}`.
   /// Delegates to `TokenRevocation tokenInfo:client:token:`.
   class tokenInfo: server :: OAuthServer
-    client: reg :: ClientRegistration
-    token: tok :: Object -> Result(Dictionary, OAuthError) =>
+      client: reg :: ClientRegistration
+      token: tok :: Object -> Result(Dictionary, OAuthError) =>
     TokenRevocation tokenInfo: server client: reg token: tok
 
   // ===== Shared checks =====
@@ -821,8 +778,8 @@ Object subclass: OAuthFlows
   /// registration's redirect URI is acceptable; the `OAuthError`
   /// otherwise.
   class checkSession: sess :: OAuthSession
-    server: server :: OAuthServer
-    client: reg :: ClientRegistration -> OAuthError | Nil =>
+      server: server :: OAuthServer
+      client: reg :: ClientRegistration -> OAuthError | Nil =>
     (ClientRegistration checkRedirect: reg redirectUri) ifNotNil: [:err | ^err]
     sess issuer =:= server issuer ifFalse: [
       ^OAuthError
@@ -840,8 +797,8 @@ Object subclass: OAuthFlows
   /// (its client id is the ID token's `aud` or one of them); the
   /// `OAuthError` otherwise.
   class checkTokens: toks :: TokenSet
-    server: server :: OAuthServer
-    client: reg :: ClientRegistration -> OAuthError | Nil =>
+      server: server :: OAuthServer
+      client: reg :: ClientRegistration -> OAuthError | Nil =>
     claims := toks idTokenClaims
     claims isNil ifTrue: [^OAuthError config: "the token set has no ID-token claims"]
     toks subject isNil ifTrue: [^OAuthError config: "the token set has no ID-token subject"]
@@ -882,14 +839,13 @@ Object subclass: OAuthFlows
       #id_token_claims => claims,
       #id_token => idToken
     } := toks
-    TokenSet
-      new: #{
-        #accessToken => accessToken ifNil: [""],
-        #tokenType => tokenType ifNil: ["bearer"],
-        #expiresIn => expiresIn,
-        #obtainedAt => sentAt,
-        #refreshToken => refreshToken,
-        #scope => scope,
-        #idTokenClaims => claims,
-        #idToken => idToken
-      }
+    TokenSet new: #{
+      #accessToken => accessToken ifNil: [""],
+      #tokenType => tokenType ifNil: ["bearer"],
+      #expiresIn => expiresIn,
+      #obtainedAt => sentAt,
+      #refreshToken => refreshToken,
+      #scope => scope,
+      #idTokenClaims => claims,
+      #idToken => idToken
+    }

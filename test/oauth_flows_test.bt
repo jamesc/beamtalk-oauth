@@ -19,7 +19,8 @@ TestCase subclass: OAuthFlowsTest
     self.reg := (ClientRegistration
       forClient: FixtureProvider clientId
       secret: FixtureProvider clientSecret
-      redirect: self redirectUri) unwrap
+      redirect: self redirectUri
+    ) unwrap
     self.store := SessionStore spawn
     self.binding := Secrets generate
     self
@@ -37,7 +38,8 @@ TestCase subclass: OAuthFlowsTest
     (OAuthServer
       fromDiscovery: self.provider issuer
       preset: preset
-      options: #{#allowUnsafeHttp => true}) unwrap
+      options: #{#allowUnsafeHttp => true}
+    ) unwrap
 
   // A fresh session for the fixture, stored under the test's binding, with
   // the fixture's ID token carrying its nonce.
@@ -54,13 +56,14 @@ TestCase subclass: OAuthFlowsTest
     cb := (OAuthFlows
       handleCallback: #(#("code", "code-1"), #("state", sess state))
       store: self.store
-      boundTo: self.binding) unwrap
+      boundTo: self.binding
+    ) unwrap
     cb withSession: sess
 
   // `self exchange:client:callback:store:` with the test's store.
   exchange: server :: OAuthServer
-    client: reg :: ClientRegistration
-    callback: cb :: Callback -> Result =>
+      client: reg :: ClientRegistration
+      callback: cb :: Callback -> Result =>
     OAuthFlows exchangeCode: server client: reg callback: cb store: self.store
 
   // A completed code exchange.
@@ -80,7 +83,8 @@ TestCase subclass: OAuthFlowsTest
       authorizeUrl: self.server
       client: self.reg
       scopes: #("openid", "profile")
-      session: sess) unwrap
+      session: sess
+    ) unwrap
     self assert: (url startsWith: "{self.provider issuer}/authorize?")
     q := self queryOf: url
     self assert: (q at: "response_type") equals: "code"
@@ -99,15 +103,17 @@ TestCase subclass: OAuthFlowsTest
     self assert: self.provider lastTokenRequest equals: nil
 
   testAuthorizeUrlAddsOpenidAndExtras =>
-    self.server := self
-      discover: #{#authorizeParams => #{"access_type" => "offline", "prompt" => "none"}}
+    self.server := self discover: #{
+      #authorizeParams => #{"access_type" => "offline", "prompt" => "none"}
+    }
     sess := self newSession
     url := (OAuthFlows
       authorizeUrl: self.server
       client: self.reg
       scopes: #("profile")
       session: sess
-      extraParams: #{#prompt => "consent", "login_hint" => "a@b.test"}) unwrap
+      extraParams: #{#prompt => "consent", "login_hint" => "a@b.test"}
+    ) unwrap
     q := self queryOf: url
     self assert: (q at: "scope") equals: "openid profile"
     self assert: (q at: "access_type") equals: "offline"
@@ -234,11 +240,15 @@ TestCase subclass: OAuthFlowsTest
       handleCallback: "code&state={sess state}"
       store: self.store
       boundTo: self.binding
-    self assert: (self codeOf: flag) equals: "parse"
+    self
+      assert: (self codeOf: flag)
+      equals: "parse"
     self
       assert: (self codeOf: (OAuthFlows handleCallback: 42 store: self.store boundTo: self.binding))
       equals: "parse"
-    self assert: self.store size equals: 0
+    self
+      assert: self.store size
+      equals: 0
 
   testProviderErrorIsVerbatimAndBurnsSession =>
     sess := self newSession
@@ -274,7 +284,8 @@ TestCase subclass: OAuthFlowsTest
     cb := (OAuthFlows
       handleCallback: #(#("code", "a"), #("state", sess state), #("iss", sess issuer))
       store: self.store
-      boundTo: self.binding) unwrap
+      boundTo: self.binding
+    ) unwrap
     self assert: cb session state equals: sess state
     self assert: self.store size equals: 0
 
@@ -322,16 +333,14 @@ TestCase subclass: OAuthFlowsTest
 
   testFullFlowThroughCallback =>
     sess := self newSession
-    url := (OAuthFlows
-      authorizeUrl: self.server
-      client: self.reg
-      scopes: #("openid")
-      session: sess) unwrap
+    url := (OAuthFlows authorizeUrl: self.server client: self.reg scopes: #("openid") session: sess
+    ) unwrap
     state := (self queryOf: url) at: "state"
     cb := (OAuthFlows
       handleCallback: #(#("code", "code-1"), #("state", state), #("iss", self.provider issuer))
       store: self.store
-      boundTo: self.binding) unwrap
+      boundTo: self.binding
+    ) unwrap
     toks := (self exchange: self.server client: self.reg callback: cb) unwrap
     self assert: toks subject equals: "user-1"
 
@@ -399,7 +408,8 @@ TestCase subclass: OAuthFlowsTest
         #("iss", self.provider issuer)
       )
       store: self.store
-      boundTo: self.binding) unwrap
+      boundTo: self.binding
+    ) unwrap
     self assert: (self exchange: self.server client: self.reg callback: withIss) isOk
 
   testInvalidGrantPassesThrough =>
@@ -526,11 +536,10 @@ TestCase subclass: OAuthFlowsTest
   testOidccCrashBecomesErrorWithoutSecrets =>
     // Empty algorithm lists make oidcc raise badarg with the ID token,
     // client context and options as the call's arguments.
-    self.provider
-      discoveryOverrides: #{
-        "id_token_signing_alg_values_supported" => #(),
-        "id_token_encryption_alg_values_supported" => #()
-      }
+    self.provider discoveryOverrides: #{
+      "id_token_signing_alg_values_supported" => #(),
+      "id_token_encryption_alg_values_supported" => #()
+    }
     self.server := self discover: #{}
     sess := self newSession
     got := self exchange: self.server client: self.reg callback: (self callbackFor: sess)
@@ -615,8 +624,11 @@ TestCase subclass: OAuthFlowsTest
   // ===== Refresh without an ID token =====
   testRefreshWithoutIdTokenKeepsTheOldOne =>
     toks := self exchange
-    self.provider
-      tokenFields: #{"id_token" => nil, "access_token" => "at-2", "refresh_token" => "rt-2"}
+    self.provider tokenFields: #{
+      "id_token" => nil,
+      "access_token" => "at-2",
+      "refresh_token" => "rt-2"
+    }
     fresh := (OAuthFlows refresh: self.server client: self.reg tokenSet: toks) unwrap
     self assert: fresh accessToken equals: "at-2"
     self assert: fresh refreshToken equals: "rt-2"
@@ -738,9 +750,11 @@ TestCase subclass: OAuthFlowsTest
   testInsecureClaimSourceFailsBeforeAnyFetch =>
     self.server := self signedUserinfoServer
     toks := self exchange
-    self
-      userinfoAnswers: (self
-        claimsWithSources: #("{self.provider issuer}/claims", "http://claims.example.test/groups"))
+    self userinfoAnswers: (self claimsWithSources: #(
+      "{self.provider issuer}/claims",
+      "http://claims.example.test/groups"
+    )
+    )
     log := EventLog spawn
     log listenTo: #(#beamtalk_oauth, #http_adapter, #refused)
     err := (self userInfoFor: toks) error
@@ -757,13 +771,14 @@ TestCase subclass: OAuthFlowsTest
   testInsecureClaimSourceInSignedUserinfo =>
     self.server := self signedUserinfoServer
     toks := self exchange
-    sources := self
-      claimsWithSources: #("{self.provider issuer}/claims", "http://claims.example.test/groups")
-    self.provider
-      claims: #{
-        "_claim_names" => (sources at: "_claim_names"),
-        "_claim_sources" => (sources at: "_claim_sources")
-      }
+    sources := self claimsWithSources: #(
+      "{self.provider issuer}/claims",
+      "http://claims.example.test/groups"
+    )
+    self.provider claims: #{
+      "_claim_names" => (sources at: "_claim_names"),
+      "_claim_sources" => (sources at: "_claim_sources")
+    }
     self.provider
       respond: "/userinfo"
       status: 200
@@ -781,12 +796,12 @@ TestCase subclass: OAuthFlowsTest
     self.provider
       respond: "/userinfo"
       status: 200
-      body: (Json
-        generate: (self
-          claimsWithSources: #(
-            "{self.provider issuer}/claims",
-            "http://claims.example.test/groups"
-          )))
+      body: (Json generate: (self claimsWithSources: #(
+        "{self.provider issuer}/claims",
+        "http://claims.example.test/groups"
+      )
+      )
+      )
       contentType: "application/jwt+json"
     err := (self userInfoFor: toks) error
     self assert: err code equals: "insecure_endpoint"
@@ -794,13 +809,14 @@ TestCase subclass: OAuthFlowsTest
 
   testClaimSourceUrlCredentialsStayOutOfTheError =>
     toks := self exchange
-    self
-      userinfoAnswers: (self
-        claimsWithSources: #(
-          "http://user:pw-secret@claims.example.test/groups?access_token=qs-secret#frag"
-        ))
+    self userinfoAnswers: (self claimsWithSources: #(
+      "http://user:pw-secret@claims.example.test/groups?access_token=qs-secret#frag"
+    )
+    )
     err := (self userInfoFor: toks) error
-    self assert: err code equals: "insecure_endpoint"
+    self
+      assert: err code
+      equals: "insecure_endpoint"
     self
       assert: err description
       equals: "claim_source must be https: http://claims.example.test/groups"
@@ -812,12 +828,11 @@ TestCase subclass: OAuthFlowsTest
     toks := self exchange
     // A source carrying an aggregated JWT has no endpoint to check; oidcc
     // then validates the JWT (here, one it cannot verify).
-    self
-      userinfoAnswers: #{
-        "sub" => "user-1",
-        "_claim_names" => #{"claim1" => "src1"},
-        "_claim_sources" => #{"src1" => #{"JWT" => "e30.e30.sig"}}
-      }
+    self userinfoAnswers: #{
+      "sub" => "user-1",
+      "_claim_names" => #{"claim1" => "src1"},
+      "_claim_sources" => #{"src1" => #{"JWT" => "e30.e30.sig"}}
+    }
     err := (self userInfoFor: toks) error
     // The JWT's header names no `alg`, which makes oidcc raise.
     self assert: err code equals: "oidcc_crash"
@@ -849,8 +864,9 @@ TestCase subclass: OAuthFlowsTest
 
   // ===== Pushed authorization requests =====
   testPushedAuthorizationRequestGoesThroughTheAdapter =>
-    self.provider
-      discoveryOverrides: #{"pushed_authorization_request_endpoint" => "{self.provider issuer}/par"}
+    self.provider discoveryOverrides: #{
+      "pushed_authorization_request_endpoint" => "{self.provider issuer}/par"
+    }
     self.server := self discover: #{}
     requestUri := "urn:ietf:params:oauth:request_uri:par-1"
     self.provider
@@ -859,11 +875,8 @@ TestCase subclass: OAuthFlowsTest
       body: (Json generate: #{"request_uri" => requestUri, "expires_in" => 60})
       contentType: "application/json"
     sess := self newSession
-    url := (OAuthFlows
-      authorizeUrl: self.server
-      client: self.reg
-      scopes: #("openid")
-      session: sess) unwrap
+    url := (OAuthFlows authorizeUrl: self.server client: self.reg scopes: #("openid") session: sess
+    ) unwrap
     q := self queryOf: url
     self assert: (q at: "request_uri") equals: requestUri
     self assert: (q at: "client_id") equals: FixtureProvider clientId
@@ -873,8 +886,9 @@ TestCase subclass: OAuthFlowsTest
     self assert: (self.provider hits: "/par") equals: 1
 
   testPushedAuthorizationRequestErrorIsRedacted =>
-    self.provider
-      discoveryOverrides: #{"pushed_authorization_request_endpoint" => "{self.provider issuer}/par"}
+    self.provider discoveryOverrides: #{
+      "pushed_authorization_request_endpoint" => "{self.provider issuer}/par"
+    }
     self.server := self discover: #{}
     sess := self newSession
     self.provider
@@ -885,11 +899,8 @@ TestCase subclass: OAuthFlowsTest
         "error_description" => "client {FixtureProvider clientSecret} state {sess state}",
         sess codeVerifier => sess nonce
       }
-    err := (OAuthFlows
-      authorizeUrl: self.server
-      client: self.reg
-      scopes: #("openid")
-      session: sess) error
+    err := (OAuthFlows authorizeUrl: self.server client: self.reg scopes: #("openid") session: sess
+    ) error
     self assert: err code equals: "invalid_request"
     self assert: err status equals: 400
     self
@@ -952,7 +963,8 @@ TestCase subclass: OAuthFlowsTest
 
   // ===== Unsigned ID tokens =====
   // `text` as unpadded base64url.
-  base64Url: text :: String -> String => text asBase64Url replaceAll: "=" with: ""
+  base64Url: text :: String -> String =>
+    text asBase64Url replaceAll: "=" with: ""
 
   testAlgNoneIdTokenIsRejected =>
     sess := self newSession
