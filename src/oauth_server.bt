@@ -129,7 +129,7 @@ typed Value subclass: OAuthServer
   /// Integer >= 0, or a `#deadline` that is not an Integer > 0, raises.
   class fromDiscovery: issuer :: String
       preset: preset :: Dictionary
-      options: opts :: Dictionary -> Result(OAuthServer, OAuthError) =>
+      options: opts :: Dictionary(Symbol, Dynamic) -> Result(OAuthServer, OAuthError) =>
     known := #(#maxBodyBytes, #timeout, #deadline, #allowUnsafeHttp, #minJwksReloadInterval)
     bad := opts keys reject: [:k | known includes: k]
     bad isEmpty ifFalse: [Error signal: "OAuthServer: unknown options {bad printString}"]

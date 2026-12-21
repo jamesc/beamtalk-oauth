@@ -82,7 +82,7 @@ TestCase subclass: ProviderWorkerTest
 
   now -> Integer => Erlang erlang monotonic_time: #millisecond
 
-  exchange: server :: OAuthServer -> Dictionary =>
+  exchange: server :: OAuthServer -> Dictionary(Symbol, Dynamic) =>
     self assertOk: (self retrieve: server client: self confidential)
 
   render: term =>

@@ -394,7 +394,7 @@ Object subclass: TokenRevocation
 
   /// `pairs` (`#(name, value)` Lists) as an
   /// `application/x-www-form-urlencoded` body.
-  class formBody: pairs :: List -> String =>
+  class formBody: pairs :: List(List(String)) -> String =>
     encoded := pairs collect: [:pair | "{(pair at: 1) urlEncoded}={(pair at: 2) urlEncoded}"]
     encoded inject: "" into: [:acc :each | acc isEmpty ifTrue: [each] ifFalse: [acc ++ "&" ++ each]]
 

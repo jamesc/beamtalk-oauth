@@ -378,7 +378,7 @@ Actor subclass: FixtureProvider
     self json: self.tokenInfo status: 200
 
   /// The form body and headers of `req`, for `lastTokenRequest`.
-  recordOf: req :: HTTPRequest -> Dictionary =>
+  recordOf: req :: HTTPRequest -> Dictionary(Symbol, Dynamic) =>
     form := #{}
     pairs := Erlang uri_string dissect_query: req body asStringUnchecked
     pairs do: [:pair |
@@ -403,7 +403,7 @@ Actor subclass: FixtureProvider
     }
 
   /// `base` with `overrides` applied; a nil override removes the member.
-  merge: overrides :: Dictionary into: base :: Dictionary -> Dictionary =>
+  merge: overrides :: Dictionary(Dynamic, Dynamic) into: base :: Dictionary -> Dictionary =>
     out := base
     overrides keysAndValuesDo: [:k :v |
       out := v isNil ifTrue: [out removeKey: k] ifFalse: [out at: k put: v]
