@@ -49,7 +49,8 @@ TestCase subclass: TokenInfoTest
   info: server :: OAuthServer token: tok :: Object -> Result =>
     TokenRevocation tokenInfo: server client: self client token: tok
 
-  lastRequest -> Dictionary => self.provider lastRequestTo: "/tokeninfo"
+  lastRequest -> Dictionary(Symbol, Dynamic) =>
+    self.provider lastRequestTo: "/tokeninfo"
 
   // ===== GitLab =====
   testGitlabNormalization =>

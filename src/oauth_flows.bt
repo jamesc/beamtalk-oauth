@@ -821,7 +821,7 @@ Object subclass: OAuthFlows
 
   /// The non-empty Strings of `candidates`: the secrets a request
   /// carried, to scrub from its error (`OAuthError fromOidcc:secrets:`).
-  class secretsOf: candidates :: List -> List(String) =>
+  class secretsOf: candidates :: List(Dynamic) -> List(String) =>
     candidates select: [:each | (each isKindOf: String) and: [each isEmpty not]]
 
   /// The shim's client map for `reg`.
