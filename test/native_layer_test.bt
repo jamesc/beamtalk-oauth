@@ -219,7 +219,6 @@ TestCase subclass: NativeLayerTest
       )
     ]
     check := [:endpoint :unsafe |
-      @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
       Erlang oauth_oidcc check_claim_sources: (claims value: endpoint) with: unsafe
     ]
     self assert: (check value: "https://claims.test/b" value: false) isOk
@@ -245,7 +244,6 @@ TestCase subclass: NativeLayerTest
     noNames := Erlang json decode: (self
       bin: (Json generate: #{"_claim_sources" => #{"b" => #{"endpoint" => "http://claims.test/b"}}})
     )
-    @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     self assert: (Erlang oauth_oidcc check_claim_sources: noNames with: false) isOk
     both := Erlang json decode: (self bin: (Json generate: #{
       "_claim_names" => #{"c" => "b"},
@@ -253,11 +251,9 @@ TestCase subclass: NativeLayerTest
     }
     )
     )
-    @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     self assert: (Erlang oauth_oidcc check_claim_sources: both with: false) isOk
     // No sources, or claims that are not a map: nothing to check.
     noSources := Erlang json decode: (self bin: (Json generate: #{"sub" => "u"}))
-    @expect ffi_nested_string "oauth_oidcc takes Strings at any depth and unwraps them itself"
     self assert: (Erlang oauth_oidcc check_claim_sources: noSources with: false) isOk
     self assert: (Erlang oauth_oidcc check_claim_sources: #(1, 2) with: false) isOk
 
