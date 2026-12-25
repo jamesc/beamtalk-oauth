@@ -3,10 +3,11 @@
 
 [package]
 name = "oauth"
-version = "0.2.3"
+version = "0.2.4"
+min-beamtalk = "0.10.0"
 
 [dependencies]
-http = "0.3.11"
+http = "0.4.0"
 
 [native.dependencies]
 oidcc = "3.9.2"

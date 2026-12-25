@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.4
+
+It needs Beamtalk 0.10.0 or later (`min-beamtalk`), because http 0.4.0 does.
+
+Depends on http 0.4.0 instead of 0.3.11, and through it on Buccaneer 0.1.13,
+Catalina 0.2.11, Mint 0.2.4 and hpack 0.1.2. No API change in this package. An
+application that also uses `http` must move to 0.4.0, whose
+[changelog](https://github.com/jamesc/beamtalk-http/blob/main/CHANGELOG.md)
+lists its changes, such as a 60 s limit for receiving a request body.
+
 ## 0.2.3
 
 Patch release. Depends on http 0.3.11 instead of 0.3.7, and through it on Buccaneer 0.1.11, Catalina 0.2.10, Mint 0.2.3 and hpack 0.1.2, so OAuth can be combined with the current versions of those packages. It builds and tests with the current Beamtalk type checker: a test helper that narrowed `Object>>show:` was renamed. No API change.
