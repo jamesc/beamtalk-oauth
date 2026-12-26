@@ -769,7 +769,7 @@ Object subclass: OAuthFlows
   /// Delegates to `TokenRevocation tokenInfo:client:token:`.
   class tokenInfo: server :: OAuthServer
       client: reg :: ClientRegistration
-      token: tok :: Object -> Result(Dictionary, OAuthError) =>
+      token: tok :: TokenSet | String -> Result(Dictionary, OAuthError) =>
     TokenRevocation tokenInfo: server client: reg token: tok
 
   // ===== Shared checks =====

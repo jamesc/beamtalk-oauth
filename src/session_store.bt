@@ -146,10 +146,10 @@ typed Actor subclass: SessionStore
   state: now :: Block(Integer) | Nil = nil
   /// The private ETS table of `{stateDigest, stamp, session,
   /// bindingDigest}` rows. See "Redaction".
-  state: table :: Object = nil
+  state: table :: Symbol | EtsTid
   /// The private ETS table of callback tickets: `{ticketDigest, stamp,
   /// stateDigest}` rows. See "Callback tickets".
-  state: tickets :: Object = nil
+  state: tickets :: Symbol | EtsTid
   /// The most sessions held at once, and separately the most callback
   /// tickets. See "Size cap".
   state: maxSessions :: Integer = 10000
@@ -403,7 +403,7 @@ typed Actor subclass: SessionStore
   /// call. Rows are stamped in clock order, so no later row expires first.
   /// A `fullUntil` more than a TTL ahead can only come from a clock that
   /// ran backwards, and is ignored.
-  internal hasRoomIn: table :: Object at: stamp :: Integer -> Boolean =>
+  internal hasRoomIn: table :: Symbol | EtsTid at: stamp :: Integer -> Boolean =>
     (Erlang ets info: table with: #size) < self.maxSessions ifTrue: [^true]
     until := self.fullUntil at: table ifAbsent: [nil]
     ((until notNil and: [stamp < until]) and: [until - stamp <= self.ttl]) ifTrue: [^false]
@@ -435,7 +435,7 @@ typed Actor subclass: SessionStore
 
   /// Drop the rows of `table` stamped at or before `cutoff`, with one
   /// `ets:select_delete/2` on the stamp (each row's second element).
-  internal sweep: table :: Object before: cutoff :: Integer -> Nil =>
+  internal sweep: table :: Symbol | EtsTid before: cutoff :: Integer -> Nil =>
     Erlang ets
       select_delete: table
       with: #({#'$1', #({#'=<', {#element, 2, #'$1'}, cutoff}), #(true)})
