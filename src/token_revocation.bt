@@ -197,7 +197,7 @@ Object subclass: TokenRevocation
   /// not sent.
   class tokenInfo: server :: OAuthServer
       client: reg :: ClientRegistration
-      token: tok :: Object -> Result(Dictionary, OAuthError) =>
+      token: tok :: TokenSet | String -> Result(Dictionary, OAuthError) =>
     endpoint := server tokenInfoEndpoint
     endpoint isNil
       ifTrue: [^Result error: (OAuthError config: "the provider has no token-info endpoint")]

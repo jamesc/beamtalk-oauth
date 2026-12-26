@@ -46,7 +46,7 @@ TestCase subclass: TokenInfoTest
   tokens -> TokenSet =>
     TokenSet new: #{#accessToken => "at-1", #refreshToken => "rt-1"}
 
-  info: server :: OAuthServer token: tok :: Object -> Result =>
+  info: server :: OAuthServer token: tok :: TokenSet | String -> Result =>
     TokenRevocation tokenInfo: server client: self client token: tok
 
   lastRequest -> Dictionary(Symbol, Dynamic) =>
