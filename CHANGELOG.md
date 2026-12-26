@@ -4,7 +4,7 @@
 
 Declared types only, no change in behaviour.
 
-- `OAuthFlows tokenInfo:client:token:` and `TokenRevocation tokenInfo:client:token:` take `TokenSet | String`, the two values they always documented, instead of any `Object`. If your code passes a value declared `Object`, the compiler reports the place; declare it with the same type (BT-7150).
+- `tokenInfo:client:token:`, `revoke:client:token:` and `revoke:client:token:hint:`, on `OAuthFlows` and `TokenRevocation`, take `TokenSet | String`, the two values they always documented, instead of any `Object`. If your code passes a value declared `Object`, the compiler reports the place; declare it with the same type (BT-7150).
 - The ETS tables inside `SessionStore` are declared as `Symbol | EtsTid`, which the next Beamtalk type checker needs (BT-7150).
 
 ## 0.2.4

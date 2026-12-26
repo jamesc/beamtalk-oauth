@@ -44,7 +44,7 @@ TestCase subclass: RevocationTest
   tokens -> TokenSet =>
     TokenSet new: #{#accessToken => "at-1", #refreshToken => "rt-1", #expiresIn => 3600}
 
-  revoke: tok :: Object -> Result =>
+  revoke: tok :: Dynamic -> Result =>
     TokenRevocation revoke: self server client: self publicClient token: tok
 
   lastForm -> Dictionary => (self.provider lastRequestTo: "/revoke") at: #form

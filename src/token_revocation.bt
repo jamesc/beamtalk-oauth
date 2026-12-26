@@ -49,7 +49,7 @@ Object subclass: TokenRevocation
   /// not mean the token was valid. A nil endpoint answers `config`.
   class revoke: server :: OAuthServer
       client: reg :: ClientRegistration
-      token: tok :: Object -> Result(Nil, OAuthError) =>
+      token: tok :: TokenSet | String -> Result(Nil, OAuthError) =>
     self revoke: server client: reg token: tok hint: nil
 
   /// As `revoke:client:token:`, with an explicit `hint`: `#refresh_token`,
@@ -64,7 +64,7 @@ Object subclass: TokenRevocation
   /// `private_key_jwt`, say) answers `config` without a request.
   class revoke: server :: OAuthServer
       client: reg :: ClientRegistration
-      token: tok :: Object
+      token: tok :: TokenSet | String
       hint: hint :: Symbol | Nil -> Result(Nil, OAuthError) =>
     endpoint := server revocationEndpoint
     endpoint isNil
