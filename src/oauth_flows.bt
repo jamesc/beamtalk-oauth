@@ -752,7 +752,7 @@ Object subclass: OAuthFlows
   /// which documents the client authentication and the answers.
   class revoke: server :: OAuthServer
       client: reg :: ClientRegistration
-      token: tok :: Object -> Result(Nil, OAuthError) =>
+      token: tok :: TokenSet | String -> Result(Nil, OAuthError) =>
     TokenRevocation revoke: server client: reg token: tok
 
   /// As `revoke:client:token:` with an explicit `hint` (`#refresh_token`,
@@ -760,7 +760,7 @@ Object subclass: OAuthFlows
   /// `TokenRevocation revoke:client:token:hint:`.
   class revoke: server :: OAuthServer
       client: reg :: ClientRegistration
-      token: tok :: Object
+      token: tok :: TokenSet | String
       hint: hint :: Symbol | Nil -> Result(Nil, OAuthError) =>
     TokenRevocation revoke: server client: reg token: tok hint: hint
 
