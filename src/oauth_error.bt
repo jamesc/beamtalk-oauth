@@ -163,12 +163,10 @@ typed Value subclass: OAuthError
   /// secret (see `looksSecret:`).
   class fromHttpClient: term :: Tuple detail: detail :: Object -> OAuthError =>
     reason := term size >= 2 ifTrue: [term at: 2] ifFalse: [nil]
-    text := self textOf: reason
+    text := (self textOf: reason) ifNil: ["HTTP request failed"]
     // A Symbol is one of the adapter's fixed reasons; text came from the
     // HTTP client and is redacted like a detail.
-    (text isNil
-      or: [(reason isKindOf: Symbol) not and: [self looksSecret: (Binary fromIolist: #(text))]]
-    )
+    ((reason isKindOf: Symbol) not and: [self looksSecret: (Binary fromIolist: #(text))])
       ifTrue: [text := "HTTP request failed"]
     self new: #{#code => "transport", #description => text, #detail => detail}
 
