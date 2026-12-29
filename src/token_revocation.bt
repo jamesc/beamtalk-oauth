@@ -25,7 +25,7 @@
 /// info := (TokenRevocation tokenInfo: server client: reg token: toks) unwrap
 /// info at: #active                                           // => true
 /// ```
-Object subclass: TokenRevocation
+internal Object subclass: TokenRevocation
 
   /// The response cap, in bytes, for both calls.
   class maxBodyBytes -> Integer => 1048576
